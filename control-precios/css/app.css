@@ -140,6 +140,7 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
 .filtros-linea { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 12px; }
 .filtros-linea .campo { width: 170px; }
 .filtros-linea .buscar { margin: 0; }
+.fila-cat { display: grid; grid-template-columns: 1.6fr 1fr auto; gap: 8px; align-items: end; margin-bottom: 8px; }
 .fila-edit { display: grid; grid-template-columns: 1fr 1fr 1.4fr auto; gap: 8px; align-items: end; margin-bottom: 8px; }
 .barra-accion { display: flex; gap: 8px; margin: 14px 0; flex-wrap: wrap; }
 .opciones { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 10px; }

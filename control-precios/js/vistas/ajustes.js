@@ -1,10 +1,11 @@
-// Configuración (parámetros, IEPS, palabras clave, categorías, cotización) y Datos (importar / respaldo).
+// Configuración (parámetros, IEPS, palabras clave, categorías con su densidad, control por peso, cotización) y Datos (importar / respaldo).
 import { html, useState, fmt, Cab, Campo, NumInput, intentar, toast, descargar, Modal } from '../ui.js';
 import { sb, rpc, xlsx, cargar, traducir, leerTabla } from '../datos.js';
 import { tipoDeLibro, leerExcelV9, armarRespaldo, leerRespaldo } from '../respaldo.js';
 import { hoyISO } from '../calc.js';
 import { codigoUnico, codigoLegible } from '../barras.js';
 import { PanelUbicaciones } from './traspasos.js';
+import { SHOT_ML, TOLERANCIA, shotsPorBotella } from '../peso.js';
 
 // ---------- Configuración ----------
 export function Config({ db, calc, recargar }) {
@@ -13,7 +14,10 @@ export function Config({ db, calc, recargar }) {
   const [c, setC] = useState({ cod_cuenta: '0001', cod_sitio: '01', ...db.config });
   const [tramos, setTramos] = useState(db.ieps_tramos.map((t) => ({ ...t })));
   const [palabras, setPalabras] = useState(db.palabras_categoria.map((p) => ({ ...p })));
-  const [cats, setCats] = useState(db.categorias.map((x) => x.nombre).join('\n'));
+  // control por peso (antes de su migración la base no trae shot_ml ni la tabla de densidades)
+  const conPeso = 'shot_ml' in db.config && Array.isArray(db.densidades);
+  const densDe = (n) => { const d = (db.densidades || []).find((x) => x.categoria === n); return d ? d.densidad : null; };
+  const [cats, setCats] = useState(db.categorias.map((x) => ({ nombre: x.nombre, densidad: densDe(x.nombre) })));
   const set = (k) => (v) => setC({ ...c, [k]: v });
   const txt = (k) => (e) => set(k)(e.target.value);
   const sw = (k) => html`<select value=${c[k] ? 'Sí' : 'No'} onChange=${(e) => set(k)(e.target.value === 'Sí')}><option value="Sí" selected=${!!c[k]}>Sí</option><option value="No" selected=${!c[k]}>No</option></select>`;
@@ -23,12 +27,18 @@ export function Config({ db, calc, recargar }) {
     if (nums.some((k) => c[k] === null || c[k] === undefined || Number.isNaN(c[k]))) return toast('Llena todos los valores numéricos.', 'error');
     if (!/^\d{4}$/.test(c.cod_cuenta || '')) return toast('La cuenta del código único debe tener exactamente 4 números (ej. 0001).', 'error');
     if (!/^\d{2}$/.test(c.cod_sitio || '')) return toast('El sitio del código único debe tener exactamente 2 números (ej. 01).', 'error');
-    const listaCats = cats.split('\n').map((s) => s.trim()).filter(Boolean);
+    if (conPeso && !(c.shot_ml > 0)) return toast('El tamaño del shot debe ser mayor a 0 ml.', 'error');
+    if (conPeso && !(c.peso_tolerancia >= 0 && c.peso_tolerancia <= 0.5)) return toast('La tolerancia de peso debe estar entre 0% y 50%.', 'error');
+    const filasCats = cats.map((x) => ({ ...x, nombre: (x.nombre || '').trim() })).filter((x) => x.nombre);
+    const listaCats = [...new Set(filasCats.map((x) => x.nombre))];
+    if (listaCats.length < filasCats.length) return toast('Hay categorías repetidas.', 'error');
+    if (conPeso && filasCats.some((x) => x.densidad !== null && !(x.densidad > 0.5 && x.densidad < 2))) return toast('La densidad debe estar entre 0.5 y 2 g/ml (el agua es 1).', 'error');
     const enUso = [...new Set(db.productos.map((p) => p.categoria))].filter((x) => !listaCats.includes(x));
     if (enUso.length) return toast(`No puedes quitar categorías en uso: ${enUso.join(', ')}`, 'error');
     const ok = await intentar(async () => {
       const { id, actualizado, ...resto } = c;
       if (!conCodigo) { delete resto.cod_cuenta; delete resto.cod_sitio; }
+      if (!conPeso) { delete resto.shot_ml; delete resto.peso_tolerancia; }
       let r = await sb.from('cp_config').update({ ...resto, actualizado: new Date().toISOString() }).eq('id', 1);
       if (r.error) throw new Error(traducir(r.error));
       // tablas pequeñas: se reemplazan completas
@@ -38,9 +48,20 @@ export function Config({ db, calc, recargar }) {
       r = await sb.from('cp_palabras_categoria').insert(palabras.filter((p) => p.palabra && p.categoria).map((p, i) => ({ palabra: p.palabra, categoria: p.categoria, orden: i + 1 }))); if (r.error) throw new Error(traducir(r.error));
       r = await sb.from('cp_categorias').delete().neq('nombre', '\u0000'); if (r.error) throw new Error(traducir(r.error));
       r = await sb.from('cp_categorias').insert(listaCats.map((nombre, i) => ({ nombre, orden: i + 1 }))); if (r.error) throw new Error(traducir(r.error));
+      if (conPeso) {
+        // Densidades: se guardan aparte para que restaurar un respaldo no las borre.
+        const conDens = filasCats.filter((x) => x.densidad !== null);
+        if (conDens.length) {
+          r = await sb.from('cp_densidades').upsert(conDens.map((x) => ({ categoria: x.nombre, densidad: x.densidad, actualizado: new Date().toISOString(),
+            fuente: x.densidad === densDe(x.nombre) ? ((db.densidades.find((d) => d.categoria === x.nombre) || {}).fuente ?? null) : 'Capturada en Configuración' })));
+          if (r.error) throw new Error(traducir(r.error));
+        }
+        const sinDens = (db.densidades || []).map((d) => d.categoria).filter((n) => !conDens.some((x) => x.nombre === n));
+        if (sinDens.length) { r = await sb.from('cp_densidades').delete().in('categoria', sinDens); if (r.error) throw new Error(traducir(r.error)); }
+      }
       return true;
     }, 'Configuración guardada');
-    if (ok) recargar(['config', 'catalogos']);
+    if (ok) recargar(['config', 'catalogos', 'peso']);
   };
 
   return html`<div>
@@ -79,6 +100,14 @@ export function Config({ db, calc, recargar }) {
         </div>
         <p class="nota">Cambiarlos solo afecta a las etiquetas nuevas; las ya impresas siguen funcionando igual.${conCodigo ? '' : ' (Aún falta preparar la base para guardar estos datos.)'}</p>
       </div>
+      <div class="tarjeta"><h3>Control por peso (barra)</h3>
+        ${conPeso ? html`<div class="rejilla2">
+          <${Campo} t="Tamaño del shot (ml)" ayuda=${`Con ${fmt.num(c.shot_ml || SHOT_ML)} ml, una botella de 750 ml rinde ${shotsPorBotella(750, c.shot_ml || SHOT_ML)} shots. Se puede cambiar en cada botella si una barra usa otro jigger o receta.`}><${NumInput} value=${c.shot_ml} onInput=${set('shot_ml')} /><//>
+          <${Campo} t="Tolerancia de peso %" ayuda=${`Diferencia que se acepta entre lo que pesa la botella y lo que dice Wansoft antes de marcar merma. Es un % del líquido de la botella llena: con ${fmt.pct(c.peso_tolerancia ?? TOLERANCIA, 0)} en 750 ml de tequila son unos ${fmt.num(712 * (c.peso_tolerancia ?? TOLERANCIA))} g.`}><${NumInput} pct value=${c.peso_tolerancia} onInput=${set('peso_tolerancia')} /><//>
+        </div>
+        <p class="nota">La densidad de cada categoría (gramos por ml) se edita abajo, en Categorías.</p>`
+        : html`<p class="nota">Falta preparar la base para el control por peso (actualización <span class="mono">2026-11-22_control_por_peso.sql</span>).</p>`}
+      </div>
       ${db.ubicaciones ? html`<${PanelUbicaciones} db=${db} calc=${calc} recargar=${recargar} />` : null}
       <div class="tarjeta"><h3>IEPS por grado de alcohol</h3>
         <p class="nota">Verifica las tasas contra la LIEPS vigente con tu contador.</p>
@@ -113,7 +142,13 @@ export function Config({ db, calc, recargar }) {
         <button class="btn mini sec" onClick=${() => setPalabras([...palabras, { palabra: '', categoria: 'Otro' }])}>+ Palabra</button>
       </div>
       <div class="tarjeta"><h3>Categorías</h3>
-        <${Campo} t="Una por renglón"><textarea rows="10" value=${cats} onInput=${(e) => setCats(e.target.value)}></textarea><//>
+        ${conPeso ? html`<p class="nota">La densidad convierte ml a gramos para el control por peso (el agua es 1.00). Los valores precargados son de referencia pública (FSANZ y tablas alcoholimétricas OIML); si conoces el dato exacto de una marca, cámbialo.</p>` : null}
+        ${cats.map((x, i) => html`<div class="fila-cat">
+          <${Campo} t="Categoría"><input value=${x.nombre} onInput=${(e) => { const l = cats.slice(); l[i] = { ...x, nombre: e.target.value }; setCats(l); }} /><//>
+          ${conPeso ? html`<${Campo} t="Densidad g/ml"><${NumInput} value=${x.densidad} placeholder="sin dato" onInput=${(v) => { const l = cats.slice(); l[i] = { ...x, densidad: v }; setCats(l); }} /><//>` : null}
+          <button class="x" title="Quitar categoría" onClick=${() => setCats(cats.filter((_, j) => j !== i))}>×</button>
+        </div>`)}
+        <button class="btn mini sec" onClick=${() => setCats([...cats, { nombre: '', densidad: null }])}>+ Categoría</button>
       </div>
     </div>
     <div class="barra-accion"><button class="btn" onClick=${guardar}>Guardar configuración</button></div>
