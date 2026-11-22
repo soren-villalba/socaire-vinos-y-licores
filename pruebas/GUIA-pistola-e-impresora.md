@@ -71,9 +71,28 @@ Esto **sí registra una venta real**, que luego deshaces:
 4. Para deshacer: **Ventas** → abre la venta de `PRUEBA` → **Borrar**. Las 2 botellas regresan al almacén (queda en su historial).
    La segunda botella se queda con su etiqueta nueva: ya está identificada para cuando se venda de verdad.
 
-## 7. Qué avisarme
+## 7. Traspaso con botellas, con sesión real (10 min)
+
+Los pasos 1 a 6 ya se probaron el 10/11/2026. Este es el que falta: mover botellas con etiqueta de una ubicación a otra.
+Hazlo **con tu sesión real** (no en `?demo`) y descarga antes un respaldo.
+
+1. **Configuración → Ubicaciones** → agrega una ubicación llamada `PRUEBA`.
+2. **Inventario → Traspasos → + Nuevo traspaso**: sale de tu ubicación principal, llega a `PRUEBA`.
+   Escanea la etiqueta de prueba `0001 01 000000004 6` y el código de fábrica de otra botella. **Registrar traspaso**.
+   - Debe quedar con folio `TRP-…` y **En tránsito**.
+   - En **Existencias** la botella sale de la principal, aparece en la columna **En tránsito** y el **Total empresa** no cambia.
+3. Abre el traspaso → **Recibir**: escanea solo la etiqueta (no marques la otra) → **Recibir en PRUEBA**.
+   - La botella con etiqueta queda en `PRUEBA`; en **Escanear** su ficha dice la ubicación y el historial muestra "Traspaso enviado" y "Traspaso recibido" con el folio.
+   - La botella de fábrica cuenta según lo que capturaste en la columna "sin código".
+4. Haz un segundo traspaso de regreso (`PRUEBA` → principal) con la misma etiqueta, y esta vez **no la escanees** al recibir.
+   - Debe quedar **EXTRAVIADA** y contar como faltante. En su ficha usa **Regresar al almacén**: vuelve a su ubicación con un ajuste de +1.
+5. Para dejar todo como estaba: traspasa a la principal lo que quede en `PRUEBA` y desactiva `PRUEBA` en Configuración → Ubicaciones
+   (la app no deja desactivarla mientras tenga botellas). Todo queda en el historial de la botella; es normal.
+
+## 8. Qué avisarme
 
 - ¿La pistola manda Enter? (paso 1)
 - ¿Lee el código de 16 números en 50 × 30 y en 40 × 25? (paso 3)
 - ¿La app reconoce la botella y muestra su historial? (paso 4)
 - Marca y modelo de la impresora de etiquetas, y si la etiqueta salió completa (paso 5).
+- En el traspaso: ¿la botella pasó a En tránsito, llegó a `PRUEBA` y quedó como extraviada cuando no la escaneaste? (paso 7)
