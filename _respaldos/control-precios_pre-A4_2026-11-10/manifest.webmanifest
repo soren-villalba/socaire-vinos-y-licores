@@ -1,0 +1,12 @@
+{
+  "name": "Control de precios · Grupo 10 Roduc",
+  "short_name": "Grupo 10",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f6f5f8",
+  "theme_color": "#662d91",
+  "lang": "es-MX",
+  "icons": [
+    { "src": "img/icono.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

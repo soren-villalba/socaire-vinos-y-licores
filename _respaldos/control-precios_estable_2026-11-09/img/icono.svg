@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <path id="b" d="M-8-80H8v8H6v22c0 8 14 12 14 27v95q0 8-8 8h-24q-8 0-8-8v-95c0-15 14-19 14-27v-22h-2z"/>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#662D91"/>
+  <g transform="translate(32 32) scale(.3)" fill="#662D91" stroke="#fff" stroke-opacity=".45" stroke-width="9" stroke-linejoin="round">
+    <use href="#b" transform="rotate(-38)"/><use href="#b" transform="rotate(38)"/>
+  </g>
+  <text x="32" y="43" fill="#fff" font-family="Montserrat, 'Arial Black', Arial, sans-serif" font-weight="800" font-size="30" text-anchor="middle">10</text>
+</svg>

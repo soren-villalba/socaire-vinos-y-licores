@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guía de uso · Control de precios</title>
+<style>
+  :root { --marca: #662d91; --suave: #f1eaf7; --txt: #1d1a22; --gris: #5d5a63; --linea: #e4e1e9; }
+  * { box-sizing: border-box; }
+  body { font: 16px/1.6 "Inter", "Segoe UI", system-ui, sans-serif; color: var(--txt); margin: 0; background: #fff; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 24px 80px; }
+  h1, h2, h3 { font-family: "Montserrat", "Segoe UI", sans-serif; line-height: 1.25; }
+  h1 { font-size: 34px; margin: 0 0 6px; color: var(--marca); }
+  h2 { font-size: 24px; margin: 52px 0 8px; padding-top: 12px; border-top: 3px solid var(--marca); }
+  h3 { font-size: 18px; margin: 28px 0 6px; }
+  .portada { padding: 40px 0 28px; }
+  .portada p { color: var(--gris); font-size: 18px; margin: 4px 0; }
+  .indice { background: var(--suave); border-radius: 12px; padding: 16px 24px; columns: 2; column-gap: 32px; }
+  .indice a { display: block; color: var(--marca); text-decoration: none; padding: 2px 0; }
+  figure { margin: 18px 0 26px; }
+  figure img { width: 100%; border: 1px solid var(--linea); border-radius: 10px; box-shadow: 0 2px 10px rgba(30,20,45,.08); display: block; }
+  figure.movil { display: inline-block; width: 31%; margin: 8px 1% 20px; vertical-align: top; }
+  figcaption { font-size: 14px; color: var(--gris); margin-top: 6px; }
+  .pasos { counter-reset: p; list-style: none; padding: 0; }
+  .pasos li { counter-increment: p; position: relative; padding: 4px 0 8px 44px; }
+  .pasos li::before { content: counter(p); position: absolute; left: 0; top: 2px; width: 30px; height: 30px; border-radius: 50%; background: var(--marca); color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .nota, .ojo, .truco { border-radius: 10px; padding: 12px 16px; margin: 16px 0; }
+  .nota { background: var(--suave); }
+  .ojo { background: #fdf0d5; border-left: 5px solid #c98400; }
+  .truco { background: #e3f3ea; border-left: 5px solid #2f7a52; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0 20px; font-size: 15px; }
+  th, td { border: 1px solid var(--linea); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--suave); }
+  .etq { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+  .rojo { background: #fbe5e3; color: #b3261e; } .verde { background: #e3f3ea; color: #2f7a52; }
+  .ambar { background: #fdf0d5; color: #9a6200; } .azul { background: #e2eefa; color: #1f5f99; } .gris { background: #edebf0; color: #5d5a63; }
+  kbd { border: 1px solid #aaa; border-bottom-width: 2px; border-radius: 4px; padding: 0 6px; font-size: 14px; background: #fafafa; }
+  @media (max-width: 640px) { .indice { columns: 1; } figure.movil { width: 48%; } }
+  @media print {
+    main { padding: 0; max-width: none; }
+    h2 { break-before: page; border-top: 0; margin-top: 0; }
+    h2.sin-salto { break-before: auto; }
+    figure, .nota, .ojo, .truco, table, li { break-inside: avoid; }
+    figure img { box-shadow: none; }
+    .indice { break-after: page; }
+  }
+  @page { size: A4; margin: 16mm 14mm; }
+</style>
+</head>
+<body>
+<main>
+
+<div class="portada">
+  <h1>Control de precios</h1>
+  <p><strong>Guía de uso paso a paso</strong> · Grupo 10 Roduc · Vinos y licores</p>
+  <p>Con capturas de pantalla. Las cifras que ves son datos de práctica del 08/11/2026.</p>
+</div>
+
+<div class="indice">
+  <a href="#que-es">1. Qué es y cómo se usa en el día</a>
+  <a href="#entrar">2. Entrar a la página</a>
+  <a href="#hoy">3. Pantalla «Hoy»</a>
+  <a href="#captura">4. Captura del día (subir el PDF)</a>
+  <a href="#decisiones">5. Decisiones del día</a>
+  <a href="#pedido">6. Generar el pedido al proveedor</a>
+  <a href="#recibir">7. Cuando llega la mercancía (Compras)</a>
+  <a href="#ventas">8. Registrar una venta</a>
+  <a href="#cotizaciones">9. Hacer una cotización</a>
+  <a href="#analisis">10. Análisis: ¿cuánto estoy ganando?</a>
+  <a href="#productos">11. Productos (catálogo)</a>
+  <a href="#config">12. Configuración</a>
+  <a href="#respaldo">13. Copia de seguridad</a>
+  <a href="#extras">14. Buscador, modo oscuro y celular</a>
+  <a href="#inventario">15. Inventario con pistola (demostración)</a>
+  <a href="#palabras">16. Palabras que conviene conocer</a>
+  <a href="#problemas">17. Si algo no sale</a>
+</div>
+
+<!-- 1 -->
+<h2 id="que-es" class="sin-salto">1. Qué es y cómo se usa en el día</h2>
+<p>Esta página reemplaza tu Excel de control de precios. Hace tres cosas: te dice <strong>qué te conviene comprar hoy</strong>, te avisa <strong>si tus precios de venta ya no te dejan ganancia</strong> y te muestra <strong>cuánto ganaste</strong>. Todo parte de la lista de precios en PDF que te manda tu proveedor.</p>
+<h3>Tu rutina de todos los días (5 minutos)</h3>
+<ol class="pasos">
+  <li><strong>Captura del día:</strong> sube el PDF que te mandó el proveedor.</li>
+  <li><strong>Decisiones del día:</strong> mira qué comprar, qué precios corregir y qué reponer.</li>
+  <li><strong>Generar pedido:</strong> manda el pedido al proveedor (PDF o texto para WhatsApp).</li>
+  <li><strong>Compras:</strong> cuando llegue la mercancía, márcala como Recibida.</li>
+  <li><strong>Ventas:</strong> registra lo que vendes. Así la página sabe cuánto ganaste.</li>
+</ol>
+<div class="nota"><strong>Una vez por semana</strong> descarga tu copia de seguridad (sección 13).</div>
+
+<!-- 2 -->
+<h2 id="entrar">2. Entrar a la página</h2>
+<figure><img src="img/01-login.png" alt="Pantalla de entrada"><figcaption>Pantalla de entrada: escribe tu correo y contraseña y pulsa <strong>Entrar</strong>.</figcaption></figure>
+<ul>
+  <li>Solo entra la persona registrada como dueño. Si entras con otro correo verás «Sin acceso».</li>
+  <li>Abajo hay un interruptor para cambiar entre fondo claro y oscuro.</li>
+  <li>Para salir, pulsa <strong>Salir</strong> abajo en el menú de la izquierda.</li>
+</ul>
+
+<!-- 3 -->
+<h2 id="hoy">3. Pantalla «Hoy»</h2>
+<p>Es tu punto de partida. Te muestra si ya cargaste los precios de hoy y qué cosas esperan tu atención.</p>
+<figure><img src="img/02b-hoy-pendientes.png" alt="Pantalla Hoy con pendientes marcados"><figcaption>En naranja: las tarjetas de <strong>Pendientes</strong>. Tócalas para ir directo a ese tema.</figcaption></figure>
+<table>
+  <tr><th>Tarjeta</th><th>Qué significa</th></tr>
+  <tr><td><strong>Para comprar</strong></td><td>Productos cuyo precio de hoy está más bajo que su promedio. Buen momento para comprar.</td></tr>
+  <tr><td><strong>Precios que no cubren el costo</strong></td><td>Tu precio de venta ya no alcanza con el costo de hoy. Conviene subirlo.</td></tr>
+  <tr><td><strong>Para reponer</strong></td><td>Productos que tienes por debajo de tu stock mínimo.</td></tr>
+  <tr><td><strong>Precios con ajuste leve</strong></td><td>Tu precio quedó apenas por debajo de lo ideal. Puede esperar.</td></tr>
+</table>
+<p>Las tarjetas que están en cero no aparecen. Abajo tienes los botones <strong>Registrar venta</strong> y <strong>Nueva cotización</strong>.</p>
+
+<!-- 4 -->
+<h2 id="captura">4. Captura del día (subir el PDF)</h2>
+<figure><img src="img/03-captura.png" alt="Captura del día"><figcaption>Captura del día: el recuadro morado sirve para subir el PDF; abajo ves las últimas cargas.</figcaption></figure>
+<ol class="pasos">
+  <li>Entra a <strong>Captura del día</strong> en el menú.</li>
+  <li>Pulsa <strong>Elegir el PDF del proveedor</strong> y escoge el archivo (el «Pedido» que te manda por WhatsApp).</li>
+  <li>La página lee el PDF y revisa cada renglón. Verás un estado para cada producto (tabla de abajo).</li>
+  <li>Si todo se ve bien, pulsa el botón <strong>Cargar … precios</strong> (dice cuántos). Se carga en un solo clic y queda a la mano un botón <strong>Deshacer</strong> por si te equivocaste.</li>
+</ol>
+<table>
+  <tr><th>Estado</th><th>Qué significa</th><th>Qué hacer</th></tr>
+  <tr><td><span class="etq verde">OK</span></td><td>Precio normal, listo para cargar.</td><td>Nada.</td></tr>
+  <tr><td><span class="etq ambar">DUDOSO</span></td><td>El precio cambió mucho contra el anterior (más de 20 %).</td><td>Revísalo: puede ser un error del PDF.</td></tr>
+  <tr><td><span class="etq azul">SKU NUEVO</span></td><td>Producto que no está en tu catálogo.</td><td>Dalo de alta desde la misma pantalla.</td></tr>
+  <tr><td><span class="etq gris">YA CARGADO</span></td><td>Ese producto ya tiene precio de esa fecha.</td><td>Nada; se omite.</td></tr>
+  <tr><td><span class="etq gris">DUPLICADO / IGNORAR</span></td><td>Renglón repetido o sin precio válido.</td><td>Nada; se omite.</td></tr>
+</table>
+<div class="ojo"><strong>Ojo:</strong> subir el PDF <em>solo guarda precios</em>. No registra compras, porque no todo lo que viene en la lista lo vas a comprar. Las compras se registran al generar el pedido (sección 6).</div>
+<div class="truco"><strong>¿Te equivocaste de archivo?</strong> En «Últimas cargas» pulsa <strong>Deshacer</strong> en la fila de esa carga; la página te pide confirmar y borra los precios de esa carga.</div>
+<p><strong>Folio</strong> es el número que trae el PDF del proveedor (por ejemplo W-MTY342). <strong>Precios</strong> es cuántos productos trajo esa carga.</p>
+
+<!-- 5 -->
+<h2 id="decisiones">5. Decisiones del día</h2>
+<p>Aquí la página te dice qué hacer. Tiene cuatro pestañas arriba.</p>
+<figure><img src="img/04-decisiones-comprar.png" alt="Decisiones del día, pestaña Comprar"><figcaption>Pestaña <strong>Comprar</strong>: productos con precio bajo contra su promedio. Si los dejas marcados entran al pedido.</figcaption></figure>
+<h3>Pestaña «Comprar»</h3>
+<ul>
+  <li><strong>Costo hoy:</strong> precio de lista del proveedor, sin impuestos.</li>
+  <li><strong>vs. promedio:</strong> cuánto cambió contra el promedio reciente. Si lleva signo menos (−5.9 %) <em>está más barato que de costumbre</em>.</li>
+  <li><strong>Tengo:</strong> botellas que tienes en bodega más las que vienen en camino.</li>
+  <li><strong>Pedir:</strong> cuántas botellas se sugiere pedir. Puedes cambiar el número o quitar la palomita.</li>
+</ul>
+<div class="nota">La cantidad sugerida lleva el producto a su <strong>stock máximo</strong>: máximo − lo que tienes. Por eso a veces ves números grandes (como 280). Si no quieres tanto, escribe otra cantidad.</div>
+<figure><img src="img/04b-decisiones-pedido.png" alt="Resumen del pedido"><figcaption>Abajo, el recuadro de <strong>Tu pedido</strong> suma lo marcado en Comprar <em>y</em> en Reponer. Por eso puede ser más grande que la pestaña Comprar.</figcaption></figure>
+<h3>Pestaña «Revisar precio»</h3>
+<figure><img src="img/06-revisar-precio.png" alt="Revisar precio"><figcaption>Productos cuyo precio de venta ya no cubre el costo. La columna «Debería subir» dice cuánto, y el botón <strong>Usar $…</strong> lo aplica.</figcaption></figure>
+<ul>
+  <li><span class="etq rojo">NO CUBRE COSTO</span>: con el costo de hoy más tu ganancia, tu precio actual se queda corto.</li>
+  <li><span class="etq ambar">AJUSTE LEVE</span>: queda corto por muy poco.</li>
+  <li><strong>Precio sugerido:</strong> el mínimo para ganar tu margen, redondeado al peso.</li>
+  <li>Con <strong>Usar precio sugerido en todos los que no cubren costo</strong> los cambias todos de una vez; antes la página te pide confirmar.</li>
+</ul>
+<h3>Toca un producto para ver su ficha</h3>
+<figure><img src="img/07-ficha-producto.png" alt="Ficha de un producto"><figcaption>La ficha reúne el costo, el precio de venta y el inventario del producto.</figcaption></figure>
+<table>
+  <tr><th>Dato</th><th>Qué es</th></tr>
+  <tr><td>Lista del proveedor hoy / anterior</td><td>Último precio que te dio el proveedor y el anterior.</td></tr>
+  <tr><td>Compra si baja de</td><td>Precio a partir del cual la página dice «comprar».</td></tr>
+  <tr><td>Precio calculado</td><td>Lo mínimo que deberías cobrar para ganar tu margen con el costo de hoy.</td></tr>
+  <tr><td>Precio al que vendes ahora</td><td>Tu última venta (o el precio que fijaste). «Origen» dice de dónde salió.</td></tr>
+  <tr><td>Margen real</td><td>Cuánto ganas con tu precio actual. Negativo = pierdes.</td></tr>
+  <tr><td>En camino</td><td>Pedido hecho que aún no marcas como recibido.</td></tr>
+</table>
+<p>El enlace <strong>Ver historial de precios por fecha</strong> abre la gráfica de ese producto (sección 10).</p>
+<h3>Pestañas «Reponer» y «Todos»</h3>
+<figure><img src="img/08-reponer.png" alt="Reponer"><figcaption><strong>Reponer:</strong> productos por debajo de su stock mínimo, aunque su precio no esté bajo.</figcaption></figure>
+<figure><img src="img/09-todos.png" alt="Todos"><figcaption><strong>Todos:</strong> los 52 productos con su señal, costo, precio de venta y existencia. Hay buscador arriba.</figcaption></figure>
+<p>Significado de las señales de la columna «Por qué»:</p>
+<table>
+  <tr><th>Señal</th><th>Significado</th></tr>
+  <tr><td><span class="etq verde">COMPRAR YA</span></td><td>Precio bajo contra su promedio.</td></tr>
+  <tr><td><span class="etq ambar">BARATO, REVISA TU PRECIO</span></td><td>Está barato, pero tu precio de venta no cubre el costo. Revísalo antes de pedir.</td></tr>
+  <tr><td><span class="etq azul">REPONER (bajo mínimo)</span></td><td>Te quedan menos botellas que tu mínimo.</td></tr>
+  <tr><td><span class="etq azul">REPONER MÍNIMO (precio caro)</span></td><td>Hay que reponer, pero hoy está caro: se sugiere pedir solo lo justo.</td></tr>
+  <tr><td><span class="etq rojo">CARO - ESPERAR</span></td><td>Precio arriba de su promedio; conviene esperar.</td></tr>
+</table>
+
+<!-- 6 -->
+<h2 id="pedido">6. Generar el pedido al proveedor</h2>
+<ol class="pasos">
+  <li>En <strong>Comprar</strong> y <strong>Reponer</strong> deja marcados solo los productos que quieres pedir y ajusta las cantidades.</li>
+  <li>Pulsa <strong>Generar pedido</strong>.</li>
+  <li>Revisa el folio (se propone solo, tipo PED-20261108), la fecha y el resumen.</li>
+  <li>Elige <strong>Registrar y descargar PDF</strong> o <strong>Registrar y copiar texto</strong> (para pegarlo en WhatsApp o correo).</li>
+</ol>
+<figure><img src="img/05-generar-pedido.png" alt="Ventana Generar pedido"><figcaption>La ventana «Generar pedido» muestra cuántos productos y botellas llevas y el importe estimado.</figcaption></figure>
+<div class="ojo"><strong>Al registrarlo</strong>, el pedido queda en Compras como <em>Por surtir</em> y cuenta como «en camino», así que deja de sugerirse. El <strong>importe estimado</strong> es a precio de lista, <em>sin</em> IVA ni IEPS.</div>
+
+<!-- 7 -->
+<h2 id="recibir">7. Cuando llega la mercancía (Compras)</h2>
+<figure><img src="img/14-compras.png" alt="Compras"><figcaption>Compras: tus pedidos y compras con su estatus <span class="etq verde">Recibido</span> o <span class="etq ambar">Por surtir</span>.</figcaption></figure>
+<ol class="pasos">
+  <li>Entra a <strong>Compras</strong>. Si hay pedidos pendientes verás un aviso amarillo.</li>
+  <li>Pulsa <strong>Recibir todo PED-…</strong> con el folio del pedido que llegó.</li>
+  <li>Las botellas pasan a tu existencia y ya cuentan para calcular costos.</li>
+</ol>
+<ul>
+  <li>Con los botones <strong>Todas / Recibidas / Por surtir</strong> y el buscador encuentras cualquier compra.</li>
+  <li>Si no hay pedidos pendientes, la página lo dice en un texto bajo el título.</li>
+  <li>Con <strong>+ Registrar compra</strong> puedes anotar una compra que no salió de un pedido.</li>
+</ul>
+
+<!-- 8 -->
+<h2 id="ventas">8. Registrar una venta</h2>
+<figure><img src="img/10-ventas.png" alt="Ventas"><figcaption>Ventas: una fila por producto vendido, con su costo, utilidad y márgenes.</figcaption></figure>
+<ol class="pasos">
+  <li>Pulsa <strong>+ Registrar venta</strong> (o el botón en la pantalla Hoy).</li>
+  <li>Escribe un pedazo del nombre en el buscador, por ejemplo «julio». Aparece una lista: <strong>haz clic</strong> en el producto (o usa las flechas y Enter).</li>
+  <li>Pon la cantidad. El <strong>precio unitario</strong> se llena solo con el precio calculado; cámbialo si cobraste otro.</li>
+  <li>Puedes agregar más productos en la misma venta. Pulsa <strong>Guardar</strong> (o <strong>Guardar y registrar otra</strong>).</li>
+</ol>
+<figure><img src="img/11-registrar-venta-buscador.png" alt="Registrar venta con buscador"><figcaption>El buscador del producto: escribe «julio» y elige de la lista.</figcaption></figure>
+<div class="nota">Si regalas o se rompe una botella, regístrala con <strong>precio 0</strong> para que la existencia baje.</div>
+<ul>
+  <li><strong>Costo unit. (PEPS):</strong> lo que te costó esa botella, contando primero las más viejas que compraste.</li>
+  <li><strong>Margen s/costo</strong> = ganancia ÷ lo que te costó. <strong>Margen s/venta</strong> = ganancia ÷ lo que cobraste.</li>
+</ul>
+
+<!-- 9 -->
+<h2 id="cotizaciones">9. Hacer una cotización</h2>
+<figure><img src="img/12-cotizaciones.png" alt="Lista de cotizaciones"><figcaption>La lista guarda todas tus cotizaciones con su folio (COT-001, COT-002…).</figcaption></figure>
+<ol class="pasos">
+  <li>Pulsa <strong>Nueva cotización</strong>.</li>
+  <li>Llena el cliente y la forma de pago. La vigencia (3 días) se puede cambiar.</li>
+  <li>Pulsa <strong>+ Agregar producto</strong>, elige el producto y la cantidad. El precio sale sin IVA.</li>
+  <li>Si das descuento, escríbelo en la columna de descuento del renglón.</li>
+  <li>Marca <strong>Sumar IVA (16 %) al total</strong> si el cliente quiere el total con IVA.</li>
+  <li>Pulsa <strong>Guardar</strong> (se asigna el folio) y luego <strong>PDF</strong> para mandarla.</li>
+</ol>
+<figure><img src="img/13-nueva-cotizacion.png" alt="Nueva cotización"><figcaption>Cotización nueva: datos del cliente, productos y totales.</figcaption></figure>
+<ul>
+  <li>El <strong>total</strong> grande al final ya incluye el descuento y, si marcaste la casilla, el IVA.</li>
+  <li><strong>Convertir en venta</strong> registra la cotización como venta cuando el cliente confirma.</li>
+  <li>La página te avisa si el margen queda bajo tu objetivo o si no hay existencia.</li>
+</ul>
+
+<!-- 10 -->
+<h2 id="analisis">10. Análisis: ¿cuánto estoy ganando?</h2>
+<p>Tiene tres pestañas: <strong>Resultados</strong>, <strong>Por producto</strong> y <strong>Gráfica</strong>.</p>
+<figure><img src="img/15-resultados.png" alt="Resultados"><figcaption>Resultados del periodo: ventas, costo, utilidad, márgenes e inventario.</figcaption></figure>
+<h3>Resultados</h3>
+<ol class="pasos">
+  <li>Elige el periodo con <strong>Desde</strong> y <strong>Hasta</strong>, o los botones <strong>Este mes</strong>, <strong>Mes pasado</strong>, <strong>Este año</strong>. Se cuentan las ventas con fecha de venta dentro de ese periodo.</li>
+  <li>Escribe tus <strong>gastos operativos</strong> (renta, nómina, fletes) en su campo.</li>
+  <li>Lee la <strong>Utilidad operativa</strong>: es tu ganancia real, ya con gastos. La <strong>utilidad bruta</strong> es antes de gastos.</li>
+</ol>
+<div class="ojo">Si no escribes tus gastos, la utilidad operativa sale igual a la bruta. Si el periodo no tiene ventas, verás un aviso: los ceros significan «sin ventas», no un error.</div>
+<h3>Por producto y Gráfica</h3>
+<figure><img src="img/16-por-producto.png" alt="Por producto"><figcaption><strong>Por producto:</strong> cuánto vendiste, ganaste y tienes de cada uno.</figcaption></figure>
+<figure><img src="img/17-grafica.png" alt="Gráfica de precio"><figcaption><strong>Gráfica:</strong> escribe el nombre del producto arriba y elige de la lista. Ves su precio, su promedio y la «línea de compra»; abajo, la tabla por fecha.</figcaption></figure>
+
+<!-- 11 -->
+<h2 id="productos">11. Productos (catálogo)</h2>
+<figure><img src="img/18-catalogo.png" alt="Catálogo"><figcaption>El catálogo lista tus productos con existencia, stock mínimo y máximo.</figcaption></figure>
+<p>Toca un producto para editarlo. Para agregar uno nuevo pulsa <strong>+ Producto</strong>.</p>
+<figure><img src="img/19-nuevo-producto.png" alt="Nuevo producto"><figcaption>Formulario de producto nuevo.</figcaption></figure>
+<table>
+  <tr><th>Campo</th><th>Qué poner</th></tr>
+  <tr><td>SKU (clave del proveedor)</td><td>El código con que el proveedor lo lista, por ejemplo MEZ999.</td></tr>
+  <tr><td>Producto y categoría</td><td>Nombre completo y su tipo (Tequila, Whisky, Vino tinto…).</td></tr>
+  <tr><td>Presentación (ml) y grado (°GL)</td><td>750 ml, 40 °GL. El grado sirve para calcular el IEPS (impuesto a bebidas alcohólicas).</td></tr>
+  <tr><td>Stock mínimo / máximo</td><td>En botellas. Con eso la página sabe cuándo reponer y cuánto pedir.</td></tr>
+  <tr><td>Precio de venta de referencia con IVA</td><td>Opcional: solo si aún no tienes ventas de ese producto.</td></tr>
+</table>
+<p>La pestaña <strong>Lista de precios</strong> guarda tu lista de precios al cliente y la compara contra el precio que hoy te piden los números.</p>
+<figure><img src="img/20-lista-precios.png" alt="Lista de precios"><figcaption>Lista de precios.</figcaption></figure>
+
+<!-- 12 -->
+<h2 id="config">12. Configuración</h2>
+<figure><img src="img/21-configuracion.png" alt="Configuración"><figcaption>Configuración: los números con los que la página calcula todo.</figcaption></figure>
+<div class="ojo"><strong>Cuidado:</strong> al cambiar el margen, el IVA o el IEPS se recalculan también las compras y ventas que ya registraste, no solo las nuevas.</div>
+<table>
+  <tr><th>Ajuste</th><th>Para qué sirve</th></tr>
+  <tr><td>Tasa de IVA %</td><td>El IVA con el que trabaja la página (16 %).</td></tr>
+  <tr><td>¿Sumar IVA al costo?</td><td>Si dices Sí, el IVA se agrega al costo antes de calcular tu ganancia.</td></tr>
+  <tr><td>¿Sumar IEPS al precio de lista?</td><td>Di No si la lista del proveedor ya trae el IEPS.</td></tr>
+  <tr><td>Margen de utilidad sobre costo %</td><td>Tu ganancia objetivo. Costo $500 con 10 % = precio $550. <em>Si tu contador te dice 18 %, aquí se cambia.</em></td></tr>
+  <tr><td>Tolerancia %</td><td>Margen de error aceptado. Con 0.5 %, un precio apenas por debajo solo sale «Ajuste leve».</td></tr>
+  <tr><td>Alerta de salto de precio %</td><td>Al subir el PDF, un cambio mayor se marca DUDOSO.</td></tr>
+  <tr><td>Días para el promedio</td><td>Cuántos días atrás se promedia el precio (30).</td></tr>
+  <tr><td>Umbral COMPRAR / CARO</td><td>Qué tan abajo (o arriba) del promedio debe estar el precio para decir «comprar» o «caro».</td></tr>
+  <tr><td>IEPS por grado de alcohol</td><td>Tasas del impuesto según los grados: hasta 14 °GL, hasta 20 °GL y más de 20 °GL. Confírmalas con tu contador.</td></tr>
+</table>
+<p>Pulsa <strong>Guardar</strong> arriba a la derecha. Aquí también están los datos de tu empresa y los textos de la cotización.</p>
+
+<!-- 13 -->
+<h2 id="respaldo">13. Copia de seguridad</h2>
+<figure><img src="img/22-datos-respaldo.png" alt="Datos y respaldo"><figcaption>«Datos y respaldo»: descargar la copia, restaurarla y ver cuánto hay guardado.</figcaption></figure>
+<ol class="pasos">
+  <li>Entra a <strong>Datos y respaldo</strong> en el menú.</li>
+  <li>Pulsa <strong>Descargar respaldo (.xlsx)</strong>.</li>
+  <li>Guarda el archivo en tu computadora o en la nube. Se recomienda <strong>una vez por semana</strong>.</li>
+</ol>
+<div class="ojo"><strong>Restaurar reemplaza TODO</strong> lo que hay ahora en la página por el contenido del archivo. Úsalo solo si algo se perdió.</div>
+
+<!-- 14 -->
+<h2 id="extras">14. Buscador, modo oscuro y celular</h2>
+<h3>Buscador de productos</h3>
+<figure><img src="img/23-buscador-global.png" alt="Buscador global"><figcaption>El buscador de arriba encuentra un producto desde cualquier pantalla.</figcaption></figure>
+<p>Pulsa <kbd>/</kbd> para ir al buscador sin usar el ratón. Al elegir un producto abre su ficha, con botones para <strong>Vender</strong> o <strong>Cotizar</strong>.</p>
+<h3>Modo oscuro</h3>
+<figure><img src="img/24-tema-oscuro.png" alt="Modo oscuro"><figcaption>Con el interruptor «Modo oscuro» del menú la pantalla se ve oscura. Se recuerda en cada equipo.</figcaption></figure>
+<h3>En el celular</h3>
+<p>Funciona igual. Abajo hay una barra con <strong>Hoy, Decisiones, Ventas, Cotizaciones y Más</strong>; «Más» abre el resto del menú. Las tablas se muestran como tarjetas.</p>
+<figure class="movil"><img src="img/25-movil-hoy.png" alt="Hoy en celular"><figcaption>Hoy</figcaption></figure>
+<figure class="movil"><img src="img/26-movil-decisiones.png" alt="Decisiones en celular"><figcaption>Decisiones</figcaption></figure>
+<figure class="movil"><img src="img/27-movil-menu.png" alt="Menú en celular"><figcaption>Menú «Más»</figcaption></figure>
+<div class="truco">En el celular puedes usar «Agregar a pantalla de inicio» del navegador para abrirla como una app.</div>
+
+<!-- 15 -->
+<h2 id="inventario">15. Inventario con pistola (demostración)</h2>
+<div class="ojo"><strong>Versión de demostración.</strong> Funciona, pero todavía no se ha probado con la pistola real ni con tu mercancía. Úsalo para conocerlo y compara sus cifras con lo que hay en el almacén antes de confiar en ellas. Todo lo demás de esta guía no depende del inventario.</div>
+<p>Está en el menú, en <strong>Inventario</strong>. La existencia de cada producto es: <em>botellas compradas y recibidas, menos las vendidas o surtidas, más o menos los ajustes</em>. La pistola solo lee códigos de barras lineales (EAN-13 o Code 128), no códigos QR.</p>
+<ol class="pasos">
+  <li><strong>Códigos:</strong> liga el código de barras de cada botella y de cada caja (con cuántas botellas trae) a su producto.</li>
+  <li><strong>Existencias:</strong> ve cuántas botellas hay, cuáles están bajo su mínimo y cuáles sin existencia.</li>
+  <li><strong>Recibir:</strong> escanea lo que llega y la app lo compara contra el pedido «Por surtir». Si llega menos, el resto queda pendiente; lo que sobra no se suma.</li>
+  <li><strong>Surtir:</strong> escanea lo que sale para un distribuidor. Al registrar, se crea la venta y baja la existencia.</li>
+  <li><strong>Conteo físico:</strong> escanea lo que contaste; al terminar, la app ajusta la existencia a ese conteo y deja el movimiento guardado.</li>
+  <li><strong>Movimientos:</strong> historial de ajustes (conteos, mermas, muestras y correcciones).</li>
+</ol>
+<div class="truco">El respaldo de «Datos y respaldo» ya incluye los códigos y los ajustes de inventario.</div>
+
+<!-- 16 -->
+<h2 id="palabras">16. Palabras que conviene conocer</h2>
+<table>
+  <tr><th>Palabra</th><th>Quiere decir</th></tr>
+  <tr><td>SKU</td><td>Clave del producto según tu proveedor.</td></tr>
+  <tr><td>Precio de lista</td><td>Lo que te cobra el proveedor, sin impuestos.</td></tr>
+  <tr><td>Costo con impuestos</td><td>Precio de lista más IVA e IEPS (si están activados en Configuración).</td></tr>
+  <tr><td>PEPS</td><td>Primeras entradas, primeras salidas. Al vender se toma el costo de las botellas más viejas que compraste.</td></tr>
+  <tr><td>IEPS</td><td>Impuesto especial a bebidas alcohólicas; depende de los grados (°GL).</td></tr>
+  <tr><td>Existencia / Tengo</td><td>Botellas en bodega (en Decisiones, «Tengo» incluye las que vienen en camino).</td></tr>
+  <tr><td>En camino / Por surtir</td><td>Pediste, pero aún no recibes. No cuenta como existencia.</td></tr>
+  <tr><td>Stock mínimo / máximo</td><td>Cuántas botellas quieres tener como mínimo y como máximo.</td></tr>
+  <tr><td>vs. promedio</td><td>Precio de hoy contra el promedio reciente. Menos (−) = más barato.</td></tr>
+  <tr><td>Margen sobre costo</td><td>Ganancia ÷ lo que te costó. Costo $100, vendes en $118 = 18 %.</td></tr>
+  <tr><td>Margen sobre venta</td><td>Ganancia ÷ lo que cobras. Vendes en $118 y ganas $18 = 15.3 %.</td></tr>
+  <tr><td>Utilidad bruta / operativa</td><td>Bruta = ventas − costo. Operativa = bruta − tus gastos (ganancia real).</td></tr>
+  <tr><td>Folio</td><td>Número del pedido (PED-…), de la cotización (COT-…) o de la lista del proveedor (W-MTY…).</td></tr>
+  <tr><td>No cubre costo</td><td>Tu precio de venta no alcanza para pagar el costo de hoy más tu ganancia.</td></tr>
+</table>
+
+<!-- 16 -->
+<h2 id="problemas">17. Si algo no sale</h2>
+<table>
+  <tr><th>Qué pasa</th><th>Qué hacer</th></tr>
+  <tr><td>No sé qué pedir hoy</td><td>Ve a Decisiones del día. Pide lo marcado en <strong>Comprar</strong> y revisa <strong>Reponer</strong>.</td></tr>
+  <tr><td>Un producto sale con «No cubre costo»</td><td>Ábrelo en Decisiones &gt; Revisar precio y pulsa <strong>Usar $…</strong> para subir tu precio.</td></tr>
+  <tr><td>Cargué el PDF equivocado</td><td>Captura del día &gt; fila de esa carga &gt; <strong>Deshacer</strong>.</td></tr>
+  <tr><td>Un precio del PDF salió DUDOSO</td><td>Compáralo con la lista original; si es un error del proveedor, no lo cargues.</td></tr>
+  <tr><td>La venta dice «sin costo»</td><td>Falta registrar la compra de ese producto (o marcarla Recibida) en Compras.</td></tr>
+  <tr><td>Un mes sale en ceros</td><td>No hay ventas registradas en ese periodo. Cambia las fechas.</td></tr>
+  <tr><td>La pantalla se queda en la anterior</td><td>Recarga la página (<kbd>F5</kbd>).</td></tr>
+  <tr><td>Dice «Sin acceso»</td><td>Entraste con un correo que no es el del dueño. Sal y entra con el correcto.</td></tr>
+  <tr><td>La página se queda en «Cargando…» o dice que no se pudo abrir</td><td>Necesita internet para abrir. Revisa tu conexión y recarga la página.</td></tr>
+  <tr><td>«No se pudo guardar»</td><td>Revisa tu internet, sal y vuelve a entrar. Si sigue, avisa a quien instaló la página.</td></tr>
+</table>
+
+<p style="margin-top:48px;color:var(--gris);font-size:14px">Guía basada en la versión del 08/11/2026 con datos de práctica. Las cifras de ejemplo cambiarán con tus datos reales.</p>
+</main>
+</body>
+</html>

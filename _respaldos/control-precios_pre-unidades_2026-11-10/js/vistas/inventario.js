@@ -1,0 +1,324 @@
+// Inventario con pistola de códigos de barras: escanear, conteo físico, códigos por producto y movimientos.
+// La existencia sigue siendo: compras recibidas − ventas ± ajustes (en botellas). Aquí solo se registran códigos y ajustes.
+import { html, useState, useMemo, useEffect, useRef, fmt, Tabla, Chips, Cab, Campo, NumInput, Modal, SelProducto, Filtro, intentar, toast, confirmar, Icono, Badge } from '../ui.js';
+import { insertar, borrar } from '../datos.js';
+import { hoyISO } from '../calc.js';
+
+export const norm = (t) => (t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+export const limpio = (t) => String(t || '').replace(/[\r\n\t]/g, '').trim();
+
+/** Busca un código escaneado: primero en cp_codigos; si no, un SKU escrito igual. Regresa { p, unidades, tipo } o null. */
+export function buscarCodigo(db, texto) {
+  const c = limpio(texto);
+  if (!c) return null;
+  const cod = (db.codigos || []).find((x) => x.codigo === c);
+  if (cod) { const p = db.productos.find((x) => x.sku === cod.sku); return p ? { p, unidades: cod.unidades, tipo: cod.tipo } : null; }
+  const p = db.productos.find((x) => x.sku.toLowerCase() === c.toLowerCase());
+  return p ? { p, unidades: 1, tipo: 'botella' } : null;
+}
+
+// Pitido corto al leer un código (confirmación sin mirar la pantalla)
+let _audio;
+export function pitido(ok = true) {
+  try {
+    _audio = _audio || new (window.AudioContext || window.webkitAudioContext)();
+    const o = _audio.createOscillator(), g = _audio.createGain();
+    o.frequency.value = ok ? 880 : 220; g.gain.value = 0.08;
+    o.connect(g); g.connect(_audio.destination); o.start(); o.stop(_audio.currentTime + (ok ? 0.08 : 0.25));
+  } catch {}
+}
+
+/** Campo para la pistola: Enter = código leído. Mantiene el foco para el siguiente escaneo. */
+export function CampoEscaneo({ onCodigo, placeholder = 'Escanea un código o escríbelo y presiona Enter' }) {
+  const ref = useRef(null);
+  useEffect(() => { ref.current && ref.current.focus(); }, []);
+  // Campo sin estado: la pistola escribe en milisegundos y manda Enter; se lee el valor directo del campo para no perder códigos.
+  const enviar = () => {
+    const el = ref.current;
+    if (!el) return;
+    const c = limpio(el.value);
+    el.value = '';
+    el.focus();
+    if (c) onCodigo(c);
+  };
+  return html`<div class="escaner">
+    <span class="escaner-ico"><${Icono} n="buscar" t=${20} /></span>
+    <input ref=${ref} autoComplete="off" inputmode="text" placeholder=${placeholder} aria-label="Código de barras"
+      onKeyDown=${(e) => { if (e.key === 'Enter') { e.preventDefault(); enviar(); } }} />
+    <button class="btn" onClick=${enviar}>Buscar</button>
+  </div>`;
+}
+
+/** Ventana para ligar un código nuevo a un producto. */
+export function LigarCodigo({ db, codigo, onCerrar, onListo }) {
+  const [sku, setSku] = useState(null);
+  const [cod, setCod] = useState(codigo || '');
+  const [tipo, setTipo] = useState('botella');
+  const [uni, setUni] = useState(1);
+  const [guardando, setGuardando] = useState(false);
+  // Con el código ya escaneado, lo siguiente es elegir el producto: el foco va directo ahí.
+  useEffect(() => { if (codigo) setTimeout(() => { const i = document.querySelector('.modal .selprod input'); if (i) i.focus(); }, 30); }, []);
+  const cambiaTipo =(t) => { setTipo(t); setUni(t === 'caja' ? (uni > 1 ? uni : 6) : 1); };
+  const guardar = async () => {
+    const c = limpio(cod);
+    if (!sku) return toast('Elige el producto', 'error');
+    if (!c) return toast('Falta el código', 'error');
+    if (!(uni > 0)) return toast('Las botellas por pieza deben ser mayores a 0', 'error');
+    setGuardando(true);
+    const r = await intentar(() => insertar('cp_codigos', [{ sku, codigo: c, tipo, unidades: tipo === 'botella' ? 1 : uni }]), 'Código guardado');
+    setGuardando(false);
+    if (r) onListo(c);
+  };
+  return html`<${Modal} titulo="Ligar código a un producto" onCerrar=${onCerrar}>
+    <div class="rejilla2">
+      <${Campo} t="Código de barras"><input value=${cod} onInput=${(e) => setCod(e.target.value)} placeholder="Escanéalo aquí" /><//>
+      <${Campo} t="Producto"><${SelProducto} productos=${db.productos} value=${sku} onChange=${setSku} /><//>
+      <${Campo} t="Es de…"><select value=${tipo} onChange=${(e) => cambiaTipo(e.target.value)}>
+        <option value="botella" selected=${tipo === 'botella'}>Una botella</option><option value="caja" selected=${tipo === 'caja'}>Una caja</option></select><//>
+      <${Campo} t="Botellas que trae" ayuda=${tipo === 'caja' ? 'Al escanear la caja se suman estas botellas.' : 'Una botella = 1.'}>
+        ${tipo === 'caja' ? html`<${NumInput} value=${uni} onInput=${setUni} />` : html`<input value="1" disabled />`}<//>
+    </div>
+    <div class="barra-accion"><button class="btn" disabled=${guardando} onClick=${guardar}>Guardar código</button><button class="btn sec" onClick=${onCerrar}>Cancelar</button></div>
+  <//>`;
+}
+
+function Pestana({ children }) { return html`<div class="inv">${children}</div>`; }
+
+// ---------------------------------------------------------------- Escanear (consulta)
+export function InvEscaneo({ db, calc, recargar }) {
+  const [hist, setHist] = useState([]);
+  const [ligar, setLigar] = useState(null);
+  const pv = useMemo(() => new Map(calc.preciosVenta.filas.map((x) => [x.sku, x])), [calc]);
+  const leer = (c) => {
+    const r = buscarCodigo(db, c);
+    if (!r) { pitido(false); setHist((h) => [{ c, ok: false, t: Date.now() }, ...h].slice(0, 12)); setLigar(c); return; }
+    pitido(true);
+    setHist((h) => [{ c, ok: true, p: r.p, tipo: r.tipo, unidades: r.unidades, t: Date.now() }, ...h].slice(0, 12));
+  };
+  const u = hist.find((h) => h.ok);
+  const e = u ? calc.existencias.get(u.p.sku) || {} : null;
+  const v = u ? pv.get(u.p.sku) || {} : null;
+  const bajo = u && u.p.stock_min !== null && u.p.stock_min !== undefined && e.existencia < u.p.stock_min;
+  return html`<${Pestana}>
+    <${Cab} titulo="Escanear" sub="Pasa la pistola por una botella o caja para ver su precio y existencia."
+      ayuda="Cada botella o caja trae un código de barras. La primera vez que escanees uno que la app no conoce, te pedirá ligarlo a un producto; después se reconoce solo.">
+    <//>
+    <${CampoEscaneo} onCodigo=${leer} />
+    ${u ? html`<div class="tarjeta esc-card">
+      <div class="esc-tit"><div><h2>${u.p.producto}</h2><small class="mono">${u.p.sku}</small></div>
+        <${Badge} v=${u.tipo === 'caja' ? `CAJA ×${u.unidades}` : 'BOTELLA'} /></div>
+      <div class="rejilla4 esc-datos">
+        <div><small>Existencia</small><b class=${bajo ? 'neg' : ''}>${fmt.cant(e.existencia ?? 0)}</b></div>
+        <div><small>En camino</small><b>${fmt.cant(e.porSurtir ?? 0)}</b></div>
+        <div><small>Precio de venta</small><b>${fmt.money(v.base ?? v.precioVenta)}</b></div>
+        <div><small>Costo hoy</small><b>${fmt.money(v.costoTotal)}</b></div>
+      </div>
+      ${bajo ? html`<div class="aviso ambar">Existencia por debajo del mínimo (${fmt.cant(u.p.stock_min)}).</div>` : null}
+    </div>` : html`<p class="nota">Aún no has escaneado nada.</p>`}
+    ${hist.length ? html`<h3 class="esc-h">Últimos escaneos</h3><ul class="esc-hist">${hist.map((h) => html`<li key=${h.t} class=${h.ok ? '' : 'mal'}>
+      <span class="mono">${h.c}</span>${h.ok ? html`<span>${h.p.producto}</span>` : html`<span>Código no registrado <button class="enlace" onClick=${() => setLigar(h.c)}>Ligarlo</button></span>`}</li>`)}</ul>` : null}
+    ${ligar ? html`<${LigarCodigo} db=${db} codigo=${ligar} onCerrar=${() => setLigar(null)} onListo=${async () => { setLigar(null); await recargar(['inventario']); }} />` : null}
+  <//>`;
+}
+
+// ---------------------------------------------------------------- Conteo físico
+const BORRADOR = 'cp_conteo_borrador';
+const leerBorrador = () => { try { const v = JSON.parse(localStorage.getItem(BORRADOR) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
+
+export function InvConteo({ db, calc, recargar }) {
+  const [cont, setCont] = useState(leerBorrador); // sku -> botellas contadas
+  const [ligar, setLigar] = useState(null);
+  const [ultimo, setUltimo] = useState(null);
+  const [ceroResto, setCeroResto] = useState(false);
+  const [aplicando, setAplicando] = useState(false);
+  const [buscar, setBuscar] = useState('');
+  const contRef = useRef(cont); // siempre el conteo más reciente, aunque lleguen dos escaneos antes de redibujar
+  const guardar = (n) => { contRef.current = n; setCont(n); try { localStorage.setItem(BORRADOR, JSON.stringify(n)); } catch {} };
+  const sistema = (sku) => (calc.existencias.get(sku) || { existencia: 0 }).existencia;
+
+  const leer = (c) => {
+    const r = buscarCodigo(db, c);
+    if (!r) { pitido(false); setLigar(c); return; }
+    pitido(true);
+    const act = contRef.current;
+    guardar({ ...act, [r.p.sku]: (act[r.p.sku] || 0) + r.unidades });
+    setUltimo({ p: r.p, tipo: r.tipo, unidades: r.unidades, total: (act[r.p.sku] || 0) + r.unidades });
+  };
+
+  const filas = useMemo(() => Object.keys(cont).map((sku) => {
+    const p = calc.productosMap.get(sku);
+    return p ? { sku, producto: p.producto, sistema: sistema(sku), contado: cont[sku], dif: cont[sku] - sistema(sku) } : null;
+  }).filter(Boolean).reverse(), [cont, calc]);
+  const sinContar = useMemo(() => db.productos.filter((p) => cont[p.sku] === undefined && sistema(p.sku) !== 0), [cont, calc]);
+  const q = norm(buscar);
+  const filasV = q ? filas.filter((f) => norm(f.sku + ' ' + f.producto).includes(q)) : filas;
+
+  const aplicar = async () => {
+    const ajustes = filas.filter((f) => f.dif !== 0).map((f) => ({ sku: f.sku, cantidad: f.dif }));
+    if (ceroResto) for (const p of sinContar) ajustes.push({ sku: p.sku, cantidad: -sistema(p.sku) });
+    if (!ajustes.length) { toast('El conteo coincide con el sistema: no hay nada que ajustar.'); guardar({}); return; }
+    const sobra = ajustes.filter((a) => a.cantidad > 0).length, falta = ajustes.length - sobra;
+    if (!(await confirmar(`Se ajustarán ${ajustes.length} productos (${sobra} con más botellas de las que decía el sistema, ${falta} con menos). Cambia la existencia de la app; se puede deshacer en Movimientos.`, { titulo: 'Aplicar conteo', ok: 'Aplicar ajustes' }))) return;
+    const lote = 'CONTEO ' + new Date().toISOString().slice(0, 16).replace('T', ' ');
+    const hoy = hoyISO();
+    setAplicando(true);
+    const ok = await intentar(() => insertar('cp_ajustes', ajustes.map((a) => ({ fecha: hoy, sku: a.sku, cantidad: a.cantidad, tipo: 'conteo', motivo: 'Conteo físico', lote }))), `Conteo aplicado: ${ajustes.length} ajustes`);
+    setAplicando(false);
+    if (ok) { guardar({}); setUltimo(null); await recargar(['inventario']); }
+  };
+  const vaciar = async () => { if (await confirmar('¿Borrar el conteo en curso? Aún no se ha aplicado a la existencia.', { ok: 'Borrar conteo', peligro: true })) { guardar({}); setUltimo(null); } };
+
+  const cols = [
+    { k: 'sku', t: 'SKU', cls: 'mono' },
+    { k: 'producto', t: 'Producto', principal: true },
+    { k: 'sistema', t: 'Sistema', f: 'cant' },
+    { k: 'contado', t: 'Contado', sort: false, f: (v, f) => html`<span class="inv-celda"><${NumInput} value=${v} onInput=${(n) => guardar({ ...contRef.current, [f.sku]: n === null ? 0 : n })} />
+      <button class="x-mini" title="Quitar del conteo" aria-label=${'Quitar ' + f.producto} onClick=${() => { const n = { ...contRef.current }; delete n[f.sku]; guardar(n); }}>×</button></span>` },
+    { k: 'dif', t: 'Diferencia', f: (v) => html`<b class=${v < 0 ? 'neg' : v > 0 ? 'pos' : ''}>${v > 0 ? '+' : ''}${fmt.cant(v)}</b>` },
+  ];
+  return html`<${Pestana}>
+    <${Cab} titulo="Conteo físico" sub="Escanea lo que hay en el almacén. Al terminar, la app ajusta la existencia a lo que contaste."
+      ayuda="Cada escaneo de botella suma 1; cada caja suma las botellas que trae. Puedes corregir la cifra a mano. Nada cambia en la existencia hasta que presionas Aplicar conteo. Para el inventario inicial, activa la casilla de dejar en 0 lo no contado.">
+      <button class="btn sec" disabled=${!filas.length} onClick=${vaciar}>Borrar conteo</button>
+    <//>
+    <${CampoEscaneo} onCodigo=${leer} />
+    ${ultimo ? html`<div class="aviso verde">Último: <b>${ultimo.p.producto}</b> · +${ultimo.unidades} ${ultimo.tipo === 'caja' ? 'botellas (caja)' : 'botella'} → ${fmt.cant(ultimo.total)} contadas</div>` : null}
+    <${Chips} items=${[{ v: fmt.num(filas.length), t: 'Productos contados' }, { v: fmt.cant(filas.reduce((s, f) => s + f.contado, 0)), t: 'Botellas contadas' },
+      { v: fmt.num(filas.filter((f) => f.dif !== 0).length), t: 'Con diferencia', c: 'ambar' }, { v: fmt.num(sinContar.length), t: 'Con existencia, sin contar', c: 'gris' }]} />
+    ${filas.length ? html`<div class="filtros-linea"><${Campo} t="Buscar en el conteo"><input value=${buscar} onInput=${(e) => setBuscar(e.target.value)} placeholder="Nombre o SKU" /><//></div>` : null}
+    <${Tabla} cols=${cols} filas=${filasV} clave=${(f) => f.sku} vacio="Todavía no hay productos contados. Escanea el primero." />
+    ${filas.length ? html`<div class="tarjeta">
+      <label class="check"><input type="checkbox" checked=${ceroResto} onChange=${(e) => setCeroResto(e.target.checked)} />
+        Dejar en 0 los ${fmt.num(sinContar.length)} productos que tienen existencia y no conté (úsalo solo si contaste todo el almacén)</label>
+      <div class="barra-accion"><button class="btn" disabled=${aplicando} onClick=${aplicar}>Aplicar conteo</button></div>
+    </div>` : null}
+    ${ligar ? html`<${LigarCodigo} db=${db} codigo=${ligar} onCerrar=${() => setLigar(null)} onListo=${async (c) => { setLigar(null); await recargar(['inventario']); }} />` : null}
+  <//>`;
+}
+
+// ---------------------------------------------------------------- Códigos por producto
+export function InvCodigos({ db, recargar }) {
+  const [buscar, setBuscar] = useState('');
+  const [filtro, setFiltro] = useState('todos');
+  const [ligar, setLigar] = useState(null); // '' = nuevo en blanco
+  const porSku = useMemo(() => { const m = new Map(); for (const c of db.codigos || []) { if (!m.has(c.sku)) m.set(c.sku, []); m.get(c.sku).push(c); } return m; }, [db.codigos]);
+  const sin = db.productos.filter((p) => !porSku.has(p.sku)).length;
+  const q = norm(buscar);
+  const filas = db.productos.filter((p) => (filtro === 'todos' || (filtro === 'sin' ? !porSku.has(p.sku) : porSku.has(p.sku))) && (!q || norm(p.sku + ' ' + p.producto + ' ' + (p.marca || '') + ' ' + (porSku.get(p.sku) || []).map((c) => c.codigo).join(' ')).includes(q)));
+  // La pistola termina con Enter: si lo escaneado es un código (solo dígitos) que ningún producto tiene, abre "Nuevo código" con él ya puesto.
+  const nuevoDesdeEscaneo = (e) => {
+    if (e.key !== 'Enter') return;
+    const c = limpio(buscar);
+    if (!/^\d{6,}$/.test(c)) return;
+    e.preventDefault();
+    if ((db.codigos || []).some((x) => x.codigo === c)) return; // ya existe: el filtro lo muestra
+    setLigar({ codigo: c });
+  };
+  const quitar = async (c) => {
+    if (!(await confirmar(`¿Quitar el código ${c.codigo}? El producto sigue; solo deja de reconocerse al escanearlo.`, { ok: 'Quitar código', peligro: true }))) return;
+    if (await intentar(() => borrar('cp_codigos', { id: c.id }).then(() => true), 'Código quitado')) await recargar(['inventario']);
+  };
+  const cols = [
+    { k: 'sku', t: 'SKU', cls: 'mono' },
+    { k: 'producto', t: 'Producto', principal: true },
+    { k: 'codigos', t: 'Códigos', sort: false, f: (v, p) => (porSku.get(p.sku) || []).length ? html`<span class="cods">${(porSku.get(p.sku) || []).map((c) => html`<span class="cod" key=${c.id}>
+        <span class="mono">${c.codigo}</span><small>${c.tipo === 'caja' ? `caja ×${fmt.cant(c.unidades)}` : 'botella'}</small>
+        <button class="x-mini" title="Quitar código" aria-label=${'Quitar código ' + c.codigo} onClick=${(e) => { e.stopPropagation(); quitar(c); }}>×</button></span>`)}</span>` : html`<span class="tenue">Sin código</span>` },
+  ];
+  return html`<${Cab} titulo="Códigos de barras" sub="Liga el código de cada botella y de cada caja a su producto."
+    ayuda="Una botella puede tener su código de fábrica (EAN) y la caja otro. Basta escanear el código con la pistola en la ventana de nuevo código; si un producto no trae código, imprime una etiqueta propia (Code 128) con el SKU.">
+    <button class="btn" onClick=${() => setLigar('')}>+ Nuevo código</button>
+  <//>
+  <${Chips} items=${[{ v: fmt.num(db.productos.length - sin), t: 'Productos con código', c: 'verde' }, { v: fmt.num(sin), t: 'Sin código', c: sin ? 'ambar' : 'gris' }, { v: fmt.num((db.codigos || []).length), t: 'Códigos en total' }]} />
+  <div class="filtros-linea"><${Campo} t="Buscar"><input value=${buscar} onInput=${(e) => setBuscar(e.target.value)} onKeyDown=${nuevoDesdeEscaneo} placeholder="Nombre, marca, SKU o código" /><//>
+    <${Filtro} valor=${filtro} onCambio=${setFiltro} opciones=${[{ v: 'todos', t: 'Todos' }, { v: 'sin', t: 'Sin código' }, { v: 'con', t: 'Con código' }]} /></div>
+  <${Tabla} cols=${cols} filas=${filas} clave=${(p) => p.sku} onFila=${(p) => setLigar({ sku: p.sku })} vacio="Sin productos con ese filtro" />
+  ${ligar !== null ? html`<${LigarCodigoSku} db=${db} inicial=${ligar} onCerrar=${() => setLigar(null)} onListo=${async () => { setLigar(null); setBuscar(''); await recargar(['inventario']); }} />` : null}`;
+}
+// Igual que LigarCodigo, pero puede abrirse con el producto ya elegido (al tocar una fila).
+function LigarCodigoSku({ db, inicial, onCerrar, onListo }) {
+  const sku = inicial && inicial.sku;
+  if (!sku) return html`<${LigarCodigo} db=${db} codigo=${(inicial && inicial.codigo) || ''} onCerrar=${onCerrar} onListo=${onListo} />`;
+  return html`<${LigarCodigoFijo} db=${db} sku=${sku} onCerrar=${onCerrar} onListo=${onListo} />`;
+}
+function LigarCodigoFijo({ db, sku, onCerrar, onListo }) {
+  const [cod, setCod] = useState('');
+  const [tipo, setTipo] = useState('botella');
+  const [uni, setUni] = useState(1);
+  const [guardando, setGuardando] = useState(false);
+  const p = db.productos.find((x) => x.sku === sku);
+  const guardar = async () => {
+    const c = limpio(cod);
+    if (!c) return toast('Escanea o escribe el código', 'error');
+    setGuardando(true);
+    const r = await intentar(() => insertar('cp_codigos', [{ sku, codigo: c, tipo, unidades: tipo === 'botella' ? 1 : uni }]), 'Código guardado');
+    setGuardando(false);
+    if (r) onListo(c);
+  };
+  return html`<${Modal} titulo=${'Código para ' + (p ? p.producto : sku)} onCerrar=${onCerrar}>
+    <div class="rejilla3">
+      <${Campo} t="Código de barras"><input data-foco value=${cod} onInput=${(e) => setCod(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter') { e.preventDefault(); guardar(); } }} placeholder="Escanéalo aquí" /><//>
+      <${Campo} t="Es de…"><select value=${tipo} onChange=${(e) => { setTipo(e.target.value); setUni(e.target.value === 'caja' ? 6 : 1); }}>
+        <option value="botella" selected=${tipo === 'botella'}>Una botella</option><option value="caja" selected=${tipo === 'caja'}>Una caja</option></select><//>
+      <${Campo} t="Botellas que trae">${tipo === 'caja' ? html`<${NumInput} value=${uni} onInput=${setUni} />` : html`<input value="1" disabled />`}<//>
+    </div>
+    <div class="barra-accion"><button class="btn" disabled=${guardando} onClick=${guardar}>Guardar código</button><button class="btn sec" onClick=${onCerrar}>Cancelar</button></div>
+  <//>`;
+}
+
+// ---------------------------------------------------------------- Movimientos (ajustes)
+const TIPOS = { conteo: 'Conteo', merma: 'Merma', muestra: 'Muestra', correccion: 'Corrección' };
+export function InvMovimientos({ db, calc, recargar }) {
+  const [nuevo, setNuevo] = useState(null);
+  const [filtro, setFiltro] = useState('todos');
+  const filas = useMemo(() => [...(db.ajustes || [])].reverse().map((a) => ({ ...a, producto: (calc.productosMap.get(a.sku) || {}).producto || a.sku }))
+    .filter((a) => filtro === 'todos' || a.tipo === filtro), [db.ajustes, calc, filtro]);
+  const deshacer = async (a) => {
+    if (!(await confirmar(`¿Deshacer este ajuste (${a.cantidad > 0 ? '+' : ''}${fmt.cant(a.cantidad)} de ${a.producto})? La existencia vuelve a como estaba antes.`, { ok: 'Deshacer ajuste', peligro: true }))) return;
+    if (await intentar(() => borrar('cp_ajustes', { id: a.id }).then(() => true), 'Ajuste deshecho')) await recargar(['inventario']);
+  };
+  const cols = [
+    { k: 'fecha', t: 'Fecha', f: 'fecha' },
+    { k: 'tipo', t: 'Tipo', f: (v) => TIPOS[v] || v },
+    { k: 'producto', t: 'Producto', principal: true },
+    { k: 'cantidad', t: 'Botellas', f: (v) => html`<b class=${v < 0 ? 'neg' : 'pos'}>${v > 0 ? '+' : ''}${fmt.cant(v)}</b>` },
+    { k: 'motivo', t: 'Motivo', f: (v, a) => v || a.lote || '' },
+    { k: 'x', t: '', sort: false, f: (v, a) => html`<button class="btn mini sec" onClick=${(e) => { e.stopPropagation(); deshacer(a); }}>Deshacer</button>` },
+  ];
+  return html`<${Cab} titulo="Movimientos de inventario" sub="Ajustes a la existencia: conteos, mermas, muestras y correcciones."
+    ayuda="Las compras recibidas y las ventas ya mueven la existencia en sus propias pantallas. Aquí se anota todo lo demás: botellas rotas, muestras o degustaciones, y las diferencias de un conteo físico.">
+    <button class="btn" onClick=${() => setNuevo({ tipo: 'merma', sku: null, cantidad: 1, motivo: '' })}>+ Registrar movimiento</button>
+  <//>
+  <div class="filtros-linea"><${Filtro} valor=${filtro} onCambio=${setFiltro} opciones=${[{ v: 'todos', t: 'Todos' }, ...Object.entries(TIPOS).map(([v, t]) => ({ v, t }))]} /></div>
+  <${Tabla} cols=${cols} filas=${filas} clave=${(a) => a.id} vacio="Aún no hay movimientos. Se crean al aplicar un conteo o al registrar una merma." />
+  ${nuevo ? html`<${NuevoMovimiento} db=${db} calc=${calc} inicial=${nuevo} onCerrar=${() => setNuevo(null)} onListo=${async () => { setNuevo(null); await recargar(['inventario']); }} />` : null}`;
+}
+function NuevoMovimiento({ db, calc, inicial, onCerrar, onListo }) {
+  const [f, setF] = useState(inicial);
+  const [guardando, setGuardando] = useState(false);
+  const set = (k) => (v) => setF({ ...f, [k]: v });
+  const e = f.sku ? (calc.existencias.get(f.sku) || {}).existencia : null;
+  const guardar = async () => {
+    if (!f.sku) return toast('Elige el producto', 'error');
+    if (!(f.cantidad > 0)) return toast('La cantidad debe ser mayor a 0', 'error');
+    const signo = f.tipo === 'correccion' && f.dir === 'mas' ? 1 : -1;
+    setGuardando(true);
+    const r = await intentar(() => insertar('cp_ajustes', [{ fecha: hoyISO(), sku: f.sku, cantidad: signo * f.cantidad, tipo: f.tipo, motivo: f.motivo.trim() || null }]), 'Movimiento registrado');
+    setGuardando(false);
+    if (r) onListo();
+  };
+  return html`<${Modal} titulo="Registrar movimiento" onCerrar=${onCerrar}>
+    <div class="rejilla2">
+      <${Campo} t="Tipo"><select value=${f.tipo} onChange=${(ev) => set('tipo')(ev.target.value)}>
+        <option value="merma" selected=${f.tipo === 'merma'}>Merma (se rompió o se perdió)</option>
+        <option value="muestra" selected=${f.tipo === 'muestra'}>Muestra o degustación</option>
+        <option value="correccion" selected=${f.tipo === 'correccion'}>Corrección manual</option></select><//>
+      <${Campo} t="Producto"><${SelProducto} productos=${db.productos} value=${f.sku} onChange=${set('sku')} /><//>
+      ${f.tipo === 'correccion' ? html`<${Campo} t="Dirección"><select value=${f.dir || 'menos'} onChange=${(ev) => set('dir')(ev.target.value)}>
+        <option value="menos" selected=${(f.dir || 'menos') === 'menos'}>Restar botellas</option><option value="mas" selected=${f.dir === 'mas'}>Sumar botellas</option></select><//>` : null}
+      <${Campo} t="Botellas" ayuda=${e !== null && e !== undefined ? `Existencia actual: ${fmt.cant(e)}` : ''}><${NumInput} value=${f.cantidad} onInput=${set('cantidad')} /><//>
+      <${Campo} t="Motivo (opcional)" cls="span2"><input value=${f.motivo} onInput=${(ev) => set('motivo')(ev.target.value)} placeholder="Ej. se cayó en el montacargas" /><//>
+    </div>
+    <div class="barra-accion"><button class="btn" disabled=${guardando} onClick=${guardar}>Guardar</button><button class="btn sec" onClick=${onCerrar}>Cancelar</button></div>
+  <//>`;
+}

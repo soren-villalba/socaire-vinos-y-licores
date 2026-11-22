@@ -1,0 +1,21 @@
+# Secretos
+.env
+.env.*
+*.pem
+*.key
+
+# Sistema / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+
+# Dependencias y builds (la app no los usa, por si acaso)
+node_modules/
+
+# Configuración local de Claude (permisos personales)
+.claude/settings.local.json
+
+# Respaldos descargados de la base (pueden traer datos reales)
+*.xlsx
+*.xlsm

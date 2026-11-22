@@ -1,0 +1,15 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "control-precios",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "C:/dev/socaire-vinos-y-licores/.claude/serve.mjs",
+        "C:/dev/socaire-vinos-y-licores/control-precios",
+        "5173"
+      ],
+      "port": 5173
+    }
+  ]
+}

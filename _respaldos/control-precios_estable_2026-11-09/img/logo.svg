@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 140" role="img" aria-label="Grupo 10 Roduc">
+  <defs>
+    <path id="b" d="M-8-80H8v8H6v22c0 8 14 12 14 27v95q0 8-8 8h-24q-8 0-8-8v-95c0-15 14-19 14-27v-22h-2z"/>
+  </defs>
+  <g stroke="#C4C3C9" stroke-width="3" stroke-linecap="round"><path d="M8 52h344M8 88h344"/></g>
+  <g transform="translate(180 70)" fill="#fff" stroke="#C4C3C9" stroke-width="4.5" stroke-linejoin="round">
+    <use href="#b" transform="rotate(-38)"/><use href="#b" transform="rotate(38)"/>
+  </g>
+  <g fill="#662D91" font-family="Montserrat, 'Segoe UI', Arial, sans-serif" font-weight="700" text-anchor="middle">
+    <text x="64" y="79" font-size="25" letter-spacing="1">GRUPO</text>
+    <text x="296" y="79" font-size="25" letter-spacing="1">RODUC</text>
+    <text x="180" y="93" font-size="64" font-weight="800">10</text>
+  </g>
+</svg>

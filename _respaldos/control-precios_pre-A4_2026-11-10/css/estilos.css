@@ -1,0 +1,4 @@
+
+/* Casilla con texto en una línea (Recibir: código único por botella) */
+.check-linea { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0 4px; font-size: 13.5px; color: var(--txt2); cursor: pointer; }
+.check-linea input { margin-top: 3px; }

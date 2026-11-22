@@ -1,0 +1,72 @@
+# Control de precios · Vinos y licores
+
+Versión con base de datos del Excel `Control_Precios_Vinos_Licores_v9`. Hace lo mismo que el libro
+(captura del día, tablero, compras del día, precios de venta, ventas y compras con PEPS, resultados,
+por producto, gráfica, lista de precios, catálogo, cotización y configuración) y además:
+
+- Lee directo el **PDF del proveedor** (folio, fecha, renglones, subtotal y "POR SURTIR").
+- Guarda las **cotizaciones** con folio y las saca en PDF.
+- **Reportes en PDF** (Tablero, Compras del día, Precios de venta, Resultados, Por producto).
+- **Respaldo completo** en Excel e **importación** del Excel v9 o de un respaldo.
+- Sin límites de 100 productos / 20,000 registros. Funciona en celular.
+
+## Dónde viven los datos
+
+Supabase, proyecto **socaire-pedidos**. Todas las tablas del control de precios empiezan con `cp_`
+y no tocan las de la app de pedidos. Solo el usuario registrado como dueño (tabla `cp_duenos`)
+puede ver o cambiar datos.
+
+## Primer uso
+
+1. **Crear tu usuario**: en Supabase → proyecto socaire-pedidos → Authentication → Users → *Add user*
+   (correo y contraseña, marca *Auto Confirm User*).
+2. **Registrarlo como dueño** (SQL Editor, cambia el correo):
+   ```sql
+   insert into public.cp_duenos (user_id)
+   select id from auth.users where email = 'tu-correo@ejemplo.com';
+   ```
+3. Abre la app, entra con ese correo y ve a **Datos y respaldo → Importar o restaurar** y elige
+   `Control_Precios_Vinos_Licores_v9.xlsx` (o el .xlsm). Carga catálogo, historial, compras por
+   surtir, lista de precios y configuración.
+
+## Rutina diaria
+
+1. **Captura del día**: subir la lista o pedido del proveedor → revisar estados → *Cargar del día*.
+   Solo carga precios al Historial (y altas de productos); no registra compras.
+2. **Decisiones del día**: marcar qué comprar y cuánto → *Generar pedido*. El pedido se registra en
+   Compras como *Por surtir* y sale en PDF o texto para el proveedor. En *Revisar precio*, usar el
+   precio sugerido donde ya no cubras el costo.
+3. Cuando llegue la mercancía: Compras → *Recibir todo* el folio del pedido. Registra ventas.
+
+## Respaldo
+
+Datos y respaldo → **Descargar respaldo (.xlsx)**. Se recomienda una vez por semana.
+Restaurar un respaldo **reemplaza todo** lo que hay en la base.
+
+## Publicar en Netlify (cuando quieras)
+
+Es un sitio estático, no necesita compilar:
+
+1. Entra a <https://app.netlify.com/drop>.
+2. Arrastra la carpeta `control-precios` completa.
+3. Netlify te da una dirección tipo `https://nombre.netlify.app`. Ábrela en la computadora o el celular
+   (en el celular puedes "Agregar a pantalla de inicio").
+
+`netlify.toml` ya trae la configuración (la carpeta `tests` no se publica).
+
+## Probar en esta computadora
+
+- Pruebas de cálculo: `node tests/calc.test.mjs`
+- Lector de PDF e importador: necesitan `pdfjs-dist@4.10.38` y `xlsx`; ver el encabezado de cada archivo en `tests/`.
+
+## Archivos
+
+| Archivo | Qué hace |
+|---|---|
+| `js/calc.js` | Todas las fórmulas del Excel (tablero, PEPS, precios de venta, compras del día, resultados, cotización) |
+| `js/captura.js` | Estados de la captura (OK, DUDOSO, SKU NUEVO, YA CARGADO, DUPLICADO…) y armado de la carga |
+| `js/pdf-proveedor.js` | Lector del PDF del proveedor |
+| `js/respaldo.js` | Importar Excel v9, respaldo y restauración |
+| `js/reportes.js` | PDF de reportes y de cotización |
+| `js/datos.js`, `js/config.js` | Conexión a Supabase |
+| `js/vistas/*.js` | Pantallas |

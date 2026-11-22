@@ -1,0 +1,219 @@
+// Inventario, fase 2: existencias, recibir mercancía contra pedidos y surtir pedidos a distribuidores con la pistola.
+import { html, useState, useMemo, useRef, fmt, Tabla, Chips, Cab, Campo, NumInput, Filtro, intentar, toast, confirmar } from '../ui.js';
+import { sb, insertar, actualizar } from '../datos.js';
+import { hoyISO } from '../calc.js';
+import { buscarCodigo, pitido, CampoEscaneo, LigarCodigo, norm, limpio } from './inventario.js';
+
+// ---------------------------------------------------------------- Existencias
+export function InvExistencias({ db, calc }) {
+  const [buscar, setBuscar] = useState('');
+  const [filtro, setFiltro] = useState('todos');
+  const todas = useMemo(() => db.productos.map((p) => {
+    const e = calc.existencias.get(p.sku) || { existencia: 0, porSurtir: 0 };
+    const min = p.stock_min, max = p.stock_max;
+    const hay = (v) => v !== null && v !== undefined;
+    const estado = e.existencia <= 0 ? 'SIN EXISTENCIA' : hay(min) && e.existencia < min ? 'BAJO MÍNIMO' : hay(max) && e.existencia > max ? 'SOBRE MÁXIMO' : 'OK';
+    return { sku: p.sku, producto: p.producto, existencia: e.existencia, porSurtir: e.porSurtir, min, max, estado };
+  }), [db.productos, calc]);
+  const cuenta = (s) => todas.filter((x) => x.estado === s).length;
+  const q = norm(buscar);
+  const filas = todas.filter((x) => (filtro === 'todos' || (filtro === 'con' ? x.existencia > 0 : x.estado === filtro)) && (!q || norm(x.sku + ' ' + x.producto).includes(q)));
+  const color = { 'SIN EXISTENCIA': 'rojo', 'BAJO MÍNIMO': 'ambar', 'SOBRE MÁXIMO': 'azul', OK: 'verde' };
+  const cols = [
+    { k: 'sku', t: 'SKU', cls: 'mono' },
+    { k: 'producto', t: 'Producto', principal: true },
+    { k: 'existencia', t: 'Existencia', f: 'cant' },
+    { k: 'porSurtir', t: 'En camino', f: 'cant' },
+    { k: 'min', t: 'Mínimo', f: 'cant' },
+    { k: 'max', t: 'Máximo', f: 'cant' },
+    { k: 'estado', t: 'Estado', f: (v) => html`<span class=${'badge ' + color[v]}>${v}</span>` },
+  ];
+  return html`<${Cab} titulo="Existencias" sub="Botellas en almacén según compras recibidas, salidas y ajustes."
+    ayuda="Existencia = compras recibidas − ventas ± ajustes de inventario. 'En camino' son pedidos al proveedor que aún no recibes. El mínimo y el máximo se capturan en el Catálogo.">
+  <//>
+  <${Chips} items=${[{ v: fmt.cant(todas.reduce((s, x) => s + Math.max(x.existencia, 0), 0)), t: 'Botellas en total' },
+    { v: fmt.num(cuenta('BAJO MÍNIMO')), t: 'Bajo mínimo', c: cuenta('BAJO MÍNIMO') ? 'ambar' : 'gris', onClick: () => setFiltro('BAJO MÍNIMO') },
+    { v: fmt.num(cuenta('SIN EXISTENCIA')), t: 'Sin existencia', c: cuenta('SIN EXISTENCIA') ? 'rojo' : 'gris', onClick: () => setFiltro('SIN EXISTENCIA') },
+    { v: fmt.num(cuenta('SOBRE MÁXIMO')), t: 'Sobre máximo', c: 'azul', onClick: () => setFiltro('SOBRE MÁXIMO') }]} />
+  <div class="filtros-linea"><${Campo} t="Buscar"><input value=${buscar} onInput=${(e) => setBuscar(e.target.value)} placeholder="Nombre o SKU" /><//>
+    <${Filtro} valor=${filtro} onCambio=${setFiltro} opciones=${[{ v: 'todos', t: 'Todos' }, { v: 'con', t: 'Con existencia' }, { v: 'BAJO MÍNIMO', t: 'Bajo mínimo' }, { v: 'SIN EXISTENCIA', t: 'Sin existencia' }]} /></div>
+  <${Tabla} cols=${cols} filas=${filas} clave=${(x) => x.sku} vacio="Sin productos con ese filtro" />`;
+}
+
+// ---------------------------------------------------------------- Recibir mercancía (contra pedidos "Por surtir")
+const SIN_FOLIO = '(sin folio)';
+export function InvRecibir({ db, calc, recargar }) {
+  const porSurtir = useMemo(() => db.compras.filter((c) => c.estatus === 'Por surtir'), [db.compras]);
+  const folios = useMemo(() => [...new Set(porSurtir.map((c) => c.proveedor_factura || SIN_FOLIO))], [porSurtir]);
+  const [folio, setFolio] = useState(folios[0] || '');
+  const [esc, setEsc] = useState({});
+  const escRef = useRef(esc); // siempre lo escaneado más reciente, aunque lleguen dos lecturas antes de redibujar
+  const [ligar, setLigar] = useState(null);
+  const [ultimo, setUltimo] = useState(null);
+  const [aplicando, setAplicando] = useState(false);
+  const set = (n) => { escRef.current = n; setEsc(n); };
+  const actual = folios.includes(folio) ? folio : folios[0] || '';
+  const filasFolio = useMemo(() => porSurtir.filter((c) => (c.proveedor_factura || SIN_FOLIO) === actual), [porSurtir, actual]);
+  const pedido = useMemo(() => { const m = new Map(); for (const c of filasFolio) m.set(c.sku, (m.get(c.sku) || 0) + Number(c.cantidad)); return m; }, [filasFolio]);
+
+  const leer = (c) => {
+    const r = buscarCodigo(db, c);
+    if (!r) { pitido(false); setLigar(c); return; }
+    const sku = r.p.sku, act = escRef.current, total = (act[sku] || 0) + r.unidades;
+    pitido(pedido.has(sku) && total <= pedido.get(sku));
+    set({ ...act, [sku]: total });
+    setUltimo({ p: r.p, total, enPedido: pedido.has(sku), pedido: pedido.get(sku) });
+  };
+  const cambiaFolio = (f) => { setFolio(f); set({}); setUltimo(null); };
+
+  const filas = useMemo(() => [...new Set([...pedido.keys(), ...Object.keys(esc)])].map((sku) => {
+    const p = calc.productosMap.get(sku), ped = pedido.get(sku) || 0, e = esc[sku] || 0;
+    return { sku, producto: p ? p.producto : sku, pedido: ped, escaneado: e, dif: e - ped, fuera: !pedido.has(sku) };
+  }), [pedido, esc, calc]);
+  const aRecibir = filas.reduce((s, f) => s + Math.min(f.escaneado, f.pedido), 0);
+  const sobran = filas.filter((f) => f.escaneado > f.pedido);
+  const fuera = filas.filter((f) => f.fuera && f.escaneado > 0);
+
+  const aplicar = async () => {
+    if (!aRecibir) return toast('Escanea al menos una botella del pedido.', 'error');
+    const faltan = filas.filter((f) => f.pedido > f.escaneado).length;
+    const msg = `Se recibirán ${fmt.cant(aRecibir)} botellas del folio ${actual}.`
+      + (faltan ? ` Lo que falta por escanear (${faltan} ${faltan === 1 ? 'producto' : 'productos'}) se queda como "Por surtir".` : ' El pedido queda completo.')
+      + (sobran.length || fuera.length ? ` OJO: ${sobran.length + fuera.length} ${sobran.length + fuera.length === 1 ? 'producto trae' : 'productos traen'} botellas de más o fuera del pedido; ese excedente NO se suma (regístralo como compra aparte).` : '');
+    if (!(await confirmar(msg, { titulo: 'Recibir mercancía', ok: 'Recibir' }))) return;
+    setAplicando(true);
+    const ok = await intentar(async () => {
+      const completos = [];
+      const restante = new Map(filas.map((f) => [f.sku, Math.min(f.escaneado, f.pedido)]));
+      for (const c of [...filasFolio].sort((a, b) => a.id - b.id)) {
+        const falta = restante.get(c.sku) || 0, cant = Number(c.cantidad), toma = Math.min(falta, cant);
+        if (toma <= 0) continue;
+        restante.set(c.sku, falta - toma);
+        if (toma === cant) completos.push(c.id);
+        else {
+          // Recepción parcial de un renglón: lo recibido se queda y el resto sigue "Por surtir".
+          await actualizar('cp_compras', { id: c.id }, { cantidad: toma, estatus: 'Recibido' });
+          await insertar('cp_compras', [{ fecha: c.fecha, sku: c.sku, cantidad: cant - toma, precio_lista: c.precio_lista, proveedor_factura: c.proveedor_factura, estatus: 'Por surtir', carga_id: c.carga_id }]);
+        }
+      }
+      for (let i = 0; i < completos.length; i += 200) {
+        const { error } = await sb.from('cp_compras').update({ estatus: 'Recibido' }).in('id', completos.slice(i, i + 200));
+        if (error) throw new Error(error.message);
+      }
+      return true;
+    }, `Recibido: ${fmt.cant(aRecibir)} botellas`);
+    setAplicando(false);
+    if (ok) { set({}); setUltimo(null); await recargar(['compras']); }
+  };
+
+  const cols = [
+    { k: 'sku', t: 'SKU', cls: 'mono' },
+    { k: 'producto', t: 'Producto', principal: true },
+    { k: 'pedido', t: 'Pedido', f: 'cant' },
+    { k: 'escaneado', t: 'Escaneado', sort: false, f: (v, f) => html`<span class="inv-celda"><${NumInput} value=${v} onInput=${(n) => set({ ...escRef.current, [f.sku]: n === null ? 0 : n })} />
+      ${v ? html`<button class="x-mini" title="Quitar" aria-label=${'Quitar ' + f.producto} onClick=${() => { const n = { ...escRef.current }; delete n[f.sku]; set(n); }}>×</button>` : null}</span>` },
+    { k: 'dif', t: 'Diferencia', f: (v, f) => f.fuera ? html`<span class="neg">No está en este pedido</span>` : html`<b class=${v < 0 ? 'ambar-t' : v > 0 ? 'neg' : 'pos'}>${v > 0 ? '+' : ''}${fmt.cant(v)}${v === 0 ? ' ✓' : ''}</b>` },
+  ];
+  return html`<${Cab} titulo="Recibir mercancía" sub="Escanea lo que llega y compáralo contra el pedido al proveedor."
+    ayuda="Aquí aparecen los pedidos en estado 'Por surtir' (los que generas en Decisiones del día). Escanea lo que llegó: lo recibido pasa a existencia y lo que falte sigue por surtir. Si llega de más, el excedente no se suma; regístralo como compra aparte.">
+  <//>
+  ${!folios.length ? html`<p class="nota">No hay pedidos por recibir. Cuando generes un pedido en Decisiones del día aparecerá aquí.</p>` : html`
+    <div class="filtros-linea"><${Campo} t="Pedido a recibir"><select value=${actual} onChange=${(e) => cambiaFolio(e.target.value)}>
+      ${folios.map((f) => html`<option value=${f} selected=${f === actual}>${f} · ${fmt.cant(porSurtir.filter((c) => (c.proveedor_factura || SIN_FOLIO) === f).reduce((s, c) => s + Number(c.cantidad), 0))} botellas</option>`)}</select><//></div>
+    <${CampoEscaneo} onCodigo=${leer} />
+    ${ultimo ? html`<div class=${'aviso ' + (ultimo.enPedido ? (ultimo.total > ultimo.pedido ? 'ambar' : 'verde') : 'rojo')}>
+      <b>${ultimo.p.producto}</b> · ${ultimo.enPedido ? `${fmt.cant(ultimo.total)} de ${fmt.cant(ultimo.pedido)}${ultimo.total > ultimo.pedido ? ' (¡de más!)' : ''}` : 'este producto NO está en el pedido'}</div>` : null}
+    <${Chips} items=${[{ v: fmt.cant([...pedido.values()].reduce((s, n) => s + n, 0)), t: 'Botellas pedidas' }, { v: fmt.cant(aRecibir), t: 'Se recibirán', c: 'verde' },
+      { v: fmt.cant(filas.reduce((s, f) => s + Math.max(f.pedido - f.escaneado, 0), 0)), t: 'Faltan', c: 'ambar' }, { v: fmt.num(sobran.length + fuera.length), t: 'De más / fuera de pedido', c: sobran.length + fuera.length ? 'rojo' : 'gris' }]} />
+    <${Tabla} cols=${cols} filas=${filas} clave=${(f) => f.sku} />
+    <div class="barra-accion"><button class="btn" disabled=${aplicando || !aRecibir} onClick=${aplicar}>Recibir ${aRecibir ? fmt.cant(aRecibir) + ' botellas' : ''}</button>
+      ${Object.keys(esc).length ? html`<button class="btn sec" onClick=${() => { set({}); setUltimo(null); }}>Limpiar escaneos</button>` : null}</div>`}
+  ${ligar ? html`<${LigarCodigo} db=${db} codigo=${ligar} onCerrar=${() => setLigar(null)} onListo=${async () => { setLigar(null); await recargar(['inventario']); }} />` : null}`;
+}
+
+// ---------------------------------------------------------------- Surtir pedido a un distribuidor (la salida se guarda como venta)
+const precioBase = (calc, sku) => { const pv = calc.preciosVenta.filas.find((x) => x.sku === sku); const p = pv ? (pv.base ?? pv.precioVenta) : null; return p === null || p === undefined ? null : Math.round(p * 100) / 100; };
+export function InvSurtir({ db, calc, recargar }) {
+  const [cliente, setCliente] = useState('');
+  const [sur, setSur] = useState({}); // sku -> botellas surtidas
+  const surRef = useRef(sur);
+  const [precios, setPrecios] = useState({}); // sku -> precio escrito a mano
+  const [objetivo, setObjetivo] = useState({}); // sku -> botellas pedidas (de una cotización)
+  const [cotId, setCotId] = useState('');
+  const [ligar, setLigar] = useState(null);
+  const [ultimo, setUltimo] = useState(null);
+  const [aplicando, setAplicando] = useState(false);
+  const set = (n) => { surRef.current = n; setSur(n); };
+  const existe = (sku) => (calc.existencias.get(sku) || { existencia: 0 }).existencia;
+  const precio = (sku) => (precios[sku] !== undefined ? precios[sku] : precioBase(calc, sku));
+  const vaciar = () => { set({}); setObjetivo({}); setPrecios({}); setCotId(''); setUltimo(null); };
+
+  const leer = (c) => {
+    const r = buscarCodigo(db, c);
+    if (!r) { pitido(false); setLigar(c); return; }
+    const sku = r.p.sku, act = surRef.current, total = (act[sku] || 0) + r.unidades;
+    pitido(total <= existe(sku));
+    set({ ...act, [sku]: total });
+    setUltimo({ p: r.p, unidades: r.unidades, total, existencia: existe(sku) });
+  };
+  const cargarCot = (id) => {
+    setCotId(id);
+    const cot = (db.cotizaciones || []).find((c) => String(c.id) === String(id));
+    if (!cot) { setObjetivo({}); return; }
+    const o = {};
+    for (const i of cot.items || []) if (i.sku && i.cantidad > 0) o[i.sku] = (o[i.sku] || 0) + Number(i.cantidad);
+    setObjetivo(o);
+    setCliente(`${cot.folio || ''}${cot.cliente ? ' · ' + cot.cliente : ''}`.trim());
+  };
+
+  const filas = useMemo(() => [...new Set([...Object.keys(objetivo), ...Object.keys(sur)])].map((sku) => {
+    const p = calc.productosMap.get(sku), cant = sur[sku] || 0, pr = precio(sku);
+    return { sku, producto: p ? p.producto : sku, pedido: objetivo[sku] || 0, cant, existencia: existe(sku), precio: pr, importe: pr !== null ? cant * pr : null };
+  }), [objetivo, sur, precios, calc]);
+  const total = filas.reduce((s, f) => s + (f.importe || 0), 0);
+  const botellas = filas.reduce((s, f) => s + f.cant, 0);
+  const excede = filas.filter((f) => f.cant > f.existencia);
+  const sinPrecio = filas.filter((f) => f.cant > 0 && f.precio === null);
+
+  const registrar = async () => {
+    if (!botellas) return toast('Escanea al menos una botella.', 'error');
+    if (!limpio(cliente)) return toast('Escribe el cliente o folio del pedido.', 'error');
+    if (sinPrecio.length) return toast(`Falta precio en: ${sinPrecio.map((f) => f.producto).join(', ')}`, 'error');
+    const msg = `Se registrará la salida de ${fmt.cant(botellas)} botellas para ${limpio(cliente)} por ${fmt.money(total)}; descuenta la existencia.`
+      + (excede.length ? ` OJO: ${excede.length} productos salen por más de lo que hay en existencia (la existencia quedará negativa).` : '');
+    if (!(await confirmar(msg, { titulo: 'Registrar salida', ok: 'Registrar salida' }))) return;
+    const hoy = hoyISO();
+    const datos = filas.filter((f) => f.cant > 0).map((f) => ({ fecha: hoy, sku: f.sku, cantidad: f.cant, precio_unit: f.precio, cliente_folio: limpio(cliente) }));
+    setAplicando(true);
+    const ok = await intentar(() => insertar('cp_ventas', datos), `Salida registrada: ${fmt.cant(botellas)} botellas`);
+    setAplicando(false);
+    if (ok) { vaciar(); setCliente(''); await recargar(['ventas']); }
+  };
+
+  const cols = [
+    { k: 'sku', t: 'SKU', cls: 'mono' },
+    { k: 'producto', t: 'Producto', principal: true },
+    ...(Object.keys(objetivo).length ? [{ k: 'pedido', t: 'Pedido', f: 'cant' }] : []),
+    { k: 'cant', t: 'Surtido', sort: false, f: (v, f) => html`<span class="inv-celda"><${NumInput} value=${v} onInput=${(n) => set({ ...surRef.current, [f.sku]: n === null ? 0 : n })} />
+      <button class="x-mini" title="Quitar" aria-label=${'Quitar ' + f.producto} onClick=${() => { const n = { ...surRef.current }; delete n[f.sku]; set(n); }}>×</button></span>` },
+    { k: 'existencia', t: 'Existencia', f: (v, f) => html`<span class=${f.cant > v ? 'neg' : ''}>${fmt.cant(v)}</span>` },
+    { k: 'precio', t: 'Precio unit.', sort: false, f: (v, f) => html`<span class="inv-celda"><${NumInput} value=${v} onInput=${(n) => setPrecios({ ...precios, [f.sku]: n })} /></span>` },
+    { k: 'importe', t: 'Importe', f: 'money' },
+  ];
+  return html`<${Cab} titulo="Surtir pedido" sub="Escanea lo que sale para un distribuidor; al registrar, se descuenta de la existencia."
+    ayuda="Cada salida se guarda como una venta (la misma de la pantalla Ventas), con el precio de venta actual, que puedes cambiar renglón por renglón. Si el pedido viene de una cotización, cárgala para ver lo pedido contra lo surtido. La factura sigue haciéndose en Wansoft: pon su folio en el campo Cliente / folio.">
+  <//>
+  <div class="rejilla2 filtros-surtir">
+    <${Campo} t="Cliente / folio del pedido"><input value=${cliente} onInput=${(e) => setCliente(e.target.value)} placeholder="Ej. Distribuidora Norte · F-1234" /><//>
+    <${Campo} t="Cargar pedido de una cotización (opcional)"><select value=${cotId} onChange=${(e) => cargarCot(e.target.value)}>
+      <option value="" selected=${!cotId}>— Sin cotización —</option>
+      ${[...(db.cotizaciones || [])].reverse().map((c) => html`<option value=${c.id} selected=${String(c.id) === String(cotId)}>${c.folio || '#' + c.id} · ${c.cliente || 'sin cliente'}</option>`)}</select><//>
+  </div>
+  <${CampoEscaneo} onCodigo=${leer} />
+  ${ultimo ? html`<div class=${'aviso ' + (ultimo.total > ultimo.existencia ? 'ambar' : 'verde')}><b>${ultimo.p.producto}</b> · +${ultimo.unidades} → ${fmt.cant(ultimo.total)} surtidas${ultimo.total > ultimo.existencia ? ` · ¡solo hay ${fmt.cant(ultimo.existencia)} en existencia!` : ''}</div>` : null}
+  <${Chips} items=${[{ v: fmt.cant(botellas), t: 'Botellas a surtir' }, { v: fmt.money(total), t: 'Importe', c: 'verde' }, { v: fmt.num(excede.length), t: 'Exceden existencia', c: excede.length ? 'rojo' : 'gris' }]} />
+  <${Tabla} cols=${cols} filas=${filas} clave=${(f) => f.sku} vacio="Aún no hay nada por surtir. Escanea el primer producto." />
+  <div class="barra-accion"><button class="btn" disabled=${aplicando || !botellas} onClick=${registrar}>Registrar salida</button>
+    ${filas.length ? html`<button class="btn sec" onClick=${async () => { if (await confirmar('¿Vaciar esta salida? No se ha registrado nada todavía.', { ok: 'Vaciar', peligro: true })) vaciar(); }}>Vaciar</button>` : null}</div>
+  ${ligar ? html`<${LigarCodigo} db=${db} codigo=${ligar} onCerrar=${() => setLigar(null)} onListo=${async () => { setLigar(null); await recargar(['inventario']); }} />` : null}`;
+}

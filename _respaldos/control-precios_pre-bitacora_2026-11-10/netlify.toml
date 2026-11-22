@@ -1,0 +1,18 @@
+# Sitio estático: no necesita compilar. Netlify publica esta carpeta tal cual.
+[build]
+  publish = "."
+  command = ""
+
+# Las pruebas no se publican
+[[redirects]]
+  from = "/tests/*"
+  to = "/index.html"
+  status = 404
+  force = true
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
