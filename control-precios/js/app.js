@@ -14,6 +14,7 @@ import { InvEscaneo, InvConteo, InvCodigos, InvMovimientos } from './vistas/inve
 import { InvExistencias, InvRecibir, InvSurtir } from './vistas/inventario-flujo.js';
 import { InvEtiquetas } from './vistas/inventario-etiquetas.js';
 import { InvTraspasos } from './vistas/traspasos.js';
+import { PesoBotellas, PesoPesar, PesoAlta } from './vistas/peso.js';
 
 const RUTAS = [
   { r: 'inicio', t: 'Hoy', i: 'inicio', V: Inicio },
@@ -40,6 +41,9 @@ const RUTAS = [
   { r: 'inv-codigos', t: 'Códigos', V: InvCodigos, padre: 'inventario' },
   { r: 'inv-etiquetas', t: 'Etiquetas', V: InvEtiquetas, padre: 'inventario' },
   { r: 'inv-movimientos', t: 'Movimientos', V: InvMovimientos, padre: 'inventario' },
+  { r: 'peso-botellas', t: 'Botellas en barra', V: PesoBotellas, padre: 'peso' },
+  { r: 'peso-pesar', t: 'Pesar botella', V: PesoPesar, padre: 'peso' },
+  { r: 'peso-alta', t: 'Alta de botella', V: PesoAlta, padre: 'peso' },
   { r: 'config', t: 'Configuración', i: 'ajustes', V: Config },
   { r: 'datos', t: 'Datos y respaldo', i: 'datos', V: Datos },
 ];
@@ -47,12 +51,13 @@ const RUTAS = [
 const SECCIONES = {
   analisis: { t: 'Análisis', i: 'barras', rutas: ['resultados', 'por-producto', 'grafica'] },
   productos: { t: 'Productos', i: 'caja', rutas: ['catalogo', 'lista'] },
+  peso: { t: 'Control por peso', i: 'botella', rutas: ['peso-botellas', 'peso-pesar', 'peso-alta'] },
   inventario: { t: 'Inventario', i: 'codigo', rutas: ['inv-existencias', 'inv-escanear', 'inv-recibir', 'inv-surtir', 'inv-traspasos', 'inv-conteo', 'inv-codigos', 'inv-etiquetas', 'inv-movimientos'] },
 };
 const MENU = [
   { g: 'Día', items: ['inicio', 'captura', 'decisiones'] },
   { g: 'Registros', items: ['ventas', 'cotizaciones', 'compras'] },
-  { g: 'Almacén', items: ['inventario'] },
+  { g: 'Almacén', items: ['inventario', 'peso'] },
   { g: 'Más', items: ['analisis', 'productos', 'config', 'datos'] },
 ];
 const itemMenu = (k) => (SECCIONES[k] ? { r: k, t: SECCIONES[k].t, i: SECCIONES[k].i, href: SECCIONES[k].rutas[0] } : { ...RUTAS.find((x) => x.r === k), href: k });

@@ -23,6 +23,7 @@ const ORDEN = {
   cp_ubicaciones: 'orden',
   cp_traspasos: 'id',
   cp_traspaso_items: 'id',
+  cp_densidades: 'categoria',
 };
 
 // Lee una tabla completa, de 1000 en 1000.
@@ -52,6 +53,9 @@ const NUMS = {
   cp_ajustes: ['cantidad'],
   cp_unidades: ['precio_venta'],
   cp_traspaso_items: ['cantidad', 'cantidad_recibida', 'costo_unit', 'precio_unit'],
+  cp_densidades: ['densidad'],
+  cp_botellas_peso: ['presentacion_ml', 'densidad', 'peso_lleno_g', 'liquido_g', 'tara_g', 'shot_ml', 'gramos_shot', 'shots'],
+  cp_pesajes: ['peso_bruto_g', 'shots_vendidos', 'base_g', 'teorico_g', 'real_g', 'diferencia_g', 'tolerancia_g'],
 };
 function normalizar(tabla, filas) {
   const ks = NUMS[tabla];
@@ -71,16 +75,26 @@ export const GRUPOS = {
   catalogos: ['cp_ieps_tramos', 'cp_categorias', 'cp_palabras_categoria'],
   inventario: ['cp_codigos', 'cp_ajustes', 'cp_unidades'],
   traspasos: ['cp_ubicaciones', 'cp_traspasos', 'cp_traspaso_items', 'cp_traspaso_unidades'],
+  peso: ['cp_densidades', 'cp_botellas_peso', 'cp_pesajes'],
 };
+// Tablas de funciones nuevas: si la base aún no tiene su migración, la app sigue funcionando (quedan en null).
+const OPCIONALES = new Set(['cp_densidades', 'cp_botellas_peso', 'cp_pesajes']);
+async function leerOpcional(t) {
+  try { return normalizar(t, await leerTabla(t)); } catch (e) {
+    if (OPCIONALES.has(t)) { console.warn(`${t}: falta la migración (${e.message})`); return null; }
+    throw e;
+  }
+}
 
 // Carga todo (o solo algunas tablas) y regresa el objeto db que usa calc.js
 export async function cargar(tablas = Object.values(GRUPOS).flat(), anterior = {}) {
-  const res = await Promise.all(tablas.map(async (t) => [t, normalizar(t, await leerTabla(t))]));
+  const res = await Promise.all(tablas.map(async (t) => [t, await leerOpcional(t)]));
   const db = { ...anterior };
   for (const [t, filas] of res) {
     if (t === 'cp_config') {
       const c = filas[0] || {};
       for (const k of ['iva_tasa', 'margen', 'tolerancia', 'alerta_salto', 'umbral_comprar', 'umbral_caro']) c[k] = Number(c[k]);
+      for (const k of ['shot_ml', 'peso_tolerancia']) if (k in c) c[k] = Number(c[k]);
       db.config = c;
     } else db[t.replace('cp_', '')] = filas;
   }

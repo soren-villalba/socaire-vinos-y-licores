@@ -19,6 +19,7 @@ const COLORES = {
   'CARO - ESPERAR': 'rojo', NEGADO: 'rojo', 'BAJO OBJETIVO': 'rojo', 'SIN COMPRAS': 'rojo', 'SKU no existe': 'rojo', 'PRECIO INVÁLIDO': 'rojo', 'FALTA FECHA': 'rojo',
   AJUSTADO: 'ambar', DUDOSO: 'ambar', 'REVISAR PRECIO DE VENTA': 'ambar', 'Por surtir': 'ambar', 'SKU NUEVO': 'azul',
   'REPONER (bajo mínimo)': 'azul', 'REPONER MÍNIMO (precio caro)': 'azul',
+  Cuadra: 'verde', Merma: 'rojo', Sobrante: 'ambar', 'En barra': 'azul', Terminada: 'gris',
   NORMAL: 'gris', 'POCOS DATOS': 'gris', 'SIN DATOS': 'gris', 'YA CARGADO': 'gris', DUPLICADO: 'gris', IGNORAR: 'gris',
 };
 // Lo que se ve en pantalla (el valor interno no cambia): palabras que un usuario sin tecnicismos entiende.
