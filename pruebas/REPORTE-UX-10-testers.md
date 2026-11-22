@@ -83,3 +83,22 @@ Ninguno completó su objetivo al 100%.
 7. Historial de precios por producto con fechas y botón "Ver historial".
 8. Pasos de 3 puntos en Captura ("1 Subo, 2 Reviso, 3 Pido") y aviso claro de qué hace "Generar pedido".
 9. Ganancia en pesos por botella, y una línea grande "Ganancia de noviembre después de gastos".
+
+## Estado al 21/11/2026
+
+Revisado en modo demo (`?demo`), en escritorio (1280 px) y en celular (390 px), con el navegador automatizado.
+
+| Hallazgo | Estado |
+|---|---|
+| E1. Menú lateral: cambia la dirección pero no la pantalla | Ya no pasa: Datos, Hoy, Compras, Decisiones, Ventas, Catálogo, Existencias y Resultados abren su pantalla al primer clic (también desde la barra inferior del celular) |
+| E2. Buscador de producto sin lista en Registrar venta y Nueva cotización | Resuelto: lista propia con todas las palabras en nombre o SKU, sin importar acentos. "don julio 70" propone DON JULIO AÑEJO 70 700 ML primero |
+| E3. Pestañas de Decisiones que no cambian la tabla al primer clic | Resuelto: Comprar, Revisar precio, Reponer y Todos cambian la tabla y la dirección al primer clic |
+| E4. Texto "//Tota" en Ventas | Ya no aparece; el pie de la tabla dice "Total" |
+| D. "Registrar venta" de Hoy lleva a la lista y no al formulario | Resuelto: abre el formulario de venta; "Nueva cotización" abre la cotización nueva |
+| D. Error de RLS en inglés | Resuelto: se traduce a "No se pudo guardar: tu sesión no tiene permiso…" |
+| D. Configuración sin aviso de guardado | Resuelto: sale "Configuración guardada" |
+| B. NEGADO y palabras técnicas | Resuelto: "No cubre costo", "Ajuste leve", glosario plegable en Decisiones, Ventas y Análisis |
+| C. Historial de precios por fecha | Resuelto: "Ver historial de precios por fecha" en la ficha del producto |
+| D. Pestañas de Decisiones cortadas en celular | Se desplazan de lado dentro de su barra; la página ya no se sale de la pantalla |
+
+Sin errores en la consola durante la revisión.

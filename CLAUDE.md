@@ -36,4 +36,4 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 ## Pendiente (por decisión del usuario: esperar)
 - Limpiar datos de prueba (`pruebas/limpiar_datos_de_prueba.sql`, o importar el Excel v9 real en Datos y respaldo).
 - Publicar en Netlify (`control-precios/netlify.toml` ya listo; carpeta a publicar: `control-precios`).
-- Probar con pistola/impresora y sesión real los traspasos con botellas.
+- Probar con pistola/impresora y sesión real los traspasos con botellas (guía: sección 7 de `pruebas/GUIA-pistola-e-impresora.md`).
