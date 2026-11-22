@@ -6,6 +6,7 @@ Reemplaza el Excel `Control_Precios_Vinos_Licores_v9` (control de precios, compr
 - `control-precios/` — la app: sitio estático sin build (Preact + htm desde CDN, módulos ES). Entrada `index.html`, lógica en `js/`, pantallas en `js/vistas/`, pruebas en `tests/`.
 - `migraciones/` — SQL aplicado a la base real, en orden por fecha. Siempre aditivas.
 - `guia-de-uso/` — guía para el equipo y guion de inventario/códigos.
+- `migracion-supabase/` — guía y scripts para pasar todo lo `cp_` a un proyecto de Supabase propio (`GUIA.md`, `migrar.ps1`/`migrar.sh`, inventario, conteos y huellas, limpieza).
 - `pruebas/` — guías de prueba, datos de prueba y `limpiar_datos_de_prueba.sql`.
 - `_respaldos/` — copias manuales históricas de la app (anteriores a git). No editar.
 - `IDEAS.md` — backlog. `PROMPT-nueva-sesion_codigo-unico-y-multitenant.md` — plan maestro de código único / multi-tenant.
@@ -45,4 +46,5 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 - Limpiar datos de prueba (`pruebas/limpiar_datos_de_prueba.sql`, o importar el Excel v9 real en Datos y respaldo).
 - Publicar en Netlify (`control-precios/netlify.toml` ya listo; carpeta a publicar: `control-precios`).
 - Probar con pistola/impresora y sesión real los traspasos con botellas (guía: sección 7 de `pruebas/GUIA-pistola-e-impresora.md`).
+- Pasar Socaire a su propio proyecto de Supabase (`migracion-supabase/GUIA.md`; el usuario corre los pasos). Al terminar: cambiar URL y llave publicable en `control-precios/js/config.js`, el ref en este archivo y en `.claude/skills/nueva-migracion/SKILL.md`. Control por peso se aplica en el proyecto NUEVO.
 - Aplicar `migraciones/2026-11-22_control_por_peso.sql` en la base real (sin ella, Control por peso muestra un aviso y lo demás sigue igual).
