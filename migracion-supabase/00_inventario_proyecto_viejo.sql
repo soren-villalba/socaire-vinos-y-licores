@@ -71,14 +71,16 @@ r as (
   from pg_trigger tg join otras c on c.oid = tg.tgrelid join pg_proc p on p.oid = tg.tgfoid
   where not tg.tgisinternal and p.proname like 'cp\_%'
   union all
-  -- E5. Funciones cp_ que mencionan tablas del otro sistema
+  -- E5. Funciones cp_ que usan tablas del otro sistema (sin contar textos entre comillas ni comentarios,
+  --     p. ej. la clave 'productos' de un respaldo o el mensaje 'El traspaso no tiene productos')
   select 'E5 ALERTA funcion cp_ menciona tabla ajena', f.proname::text, o.relname::text
-  from fn f join otras o on f.prosrc ~ ('\m' || o.relname || '\M')
+  from fn f join otras o
+    on regexp_replace(f.prosrc, '--[^\n]*|''[^'']*''', ' ', 'g') ~ ('(?<![\w.])(public\.)?' || o.relname || '\M')
   where f.proname like 'cp\_%'
   union all
   -- E6. Funciones del otro sistema que mencionan tablas cp_
   select 'E6 ALERTA funcion ajena menciona cp_', f.proname::text, ''
-  from fn f where f.proname not like 'cp\_%' and f.prosrc ~ '\mcp_[a-z]'
+  from fn f where f.proname not like 'cp\_%' and regexp_replace(f.prosrc, '--[^\n]*|''[^'']*''', ' ', 'g') ~ '\mcp_[a-z]'
   union all
   -- E7. Índices de tablas cp_ cuyo nombre no empieza con cp_ (no se copiarían solos)
   select 'E7 ALERTA indice sin prefijo', c.relname::text, i.relname::text
