@@ -514,3 +514,4 @@ td.folio, th.folio { white-space: nowrap; }
 .tr-linea .tr-quitar { position: absolute; }
 @media (max-width: 640px) { .tr-linea { grid-template-columns: 1fr 1fr; } .tr-linea .selprod { grid-column: 1 / -1; } }
 .sel-ub { min-width: 190px; }
+.captura-pegar { display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap; margin: -6px 0 16px; }

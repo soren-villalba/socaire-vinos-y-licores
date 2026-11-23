@@ -112,6 +112,25 @@ export function empatarProducto(texto, productos, indice = indiceProductos(produ
   return { sku: a.sku, confianza, alternativas, puntos: a.s };
 }
 
+/**
+ * Lista de precios: un número al final sin "$" ("Glenfiddich 12  950.00", "Aperol - 389", "Hendricks: 1,250").
+ * Se toma como precio si trae decimales, comas de miles o va tras un separador; si va pegado al nombre
+ * ("Glenfiddich 12 950"), solo cuando sin él el nombre empata mejor con el catálogo.
+ */
+function sacarPrecioFinal(t, productos, indice) {
+  const m = /^(.*?\S)\s*([-–—:,;|=]|\s)\s*(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+[.,]\d{2}|\d+)\s*(?:mxn|pesos|c\/u)?\s*$/i.exec(t);
+  if (!m) return [null, t];
+  const [, resto, sep, num] = m;
+  const formato = /[.,]/.test(num) || /[-–—:,;|=]/.test(sep);
+  const valor = aNumero(num.includes(',') && !/,\d{3}\b/.test(num) ? num.replace(',', '.') : num);
+  if (valor === null) return [null, t];
+  if (!formato) {
+    const entero = empatarProducto(t, productos, indice), sinNumero = empatarProducto(resto, productos, indice);
+    if (!(sinNumero.sku && sinNumero.puntos > (entero.sku ? entero.puntos : 0))) return [null, t];
+  }
+  return [valor, resto.replace(/[-–—:,;|=]+\s*$/, '').trim()];
+}
+
 /** Parte el texto pegado en líneas útiles (ignora vacías, encabezados y líneas sin letras). */
 export function lineasUtiles(texto) {
   return String(texto || '').split(/\r?\n/).map((l) => l.replace(/ /g, ' ')).map((l, i) => ({ n: i + 1, t: sinVinetas(l.trim()) }))
@@ -120,10 +139,13 @@ export function lineasUtiles(texto) {
 
 /**
  * Interpreta el texto. opciones.sumarRepetidos (true): si el mismo producto sale en dos líneas, se suman.
+ * opciones.modo = 'precios' (Captura del día): lo que importa es el precio, no la cantidad. Un número al final
+ * sin "$" se lee como precio, la cantidad es opcional (sin aviso si falta) y los repetidos no se suman: queda el último precio.
  * Regresa { renglones, ignoradas } (ignoradas = líneas que parecen encabezado o saludo y no se tomaron).
  */
 export function interpretarLista(texto, productos, opciones = {}) {
-  const { sumarRepetidos = true } = opciones;
+  const precios = opciones.modo === 'precios';
+  const sumarRepetidos = precios ? false : opciones.sumarRepetidos !== false;
   const indice = indiceProductos(productos);
   const renglones = [];
   const ignoradas = [];
@@ -141,15 +163,27 @@ export function interpretarLista(texto, productos, opciones = {}) {
       const dinero = nums.filter((c) => c.includes('$') || /\d[.,]\d{2}$/.test(c.trim()));
       if (enteros.length) { cantidad = aNumero(enteros[0]); explicita = true; }
       if (dinero.length) precio = aNumero(dinero[dinero.length - 1]);
+      // Lista de precios en columnas: sin "$" ni decimales, el último número es el precio y la cantidad (si hay) el primero
+      if (precios && precio === null && enteros.length) {
+        precio = aNumero(enteros[enteros.length - 1]);
+        if (enteros.length >= 2) { cantidad = aNumero(enteros[0]); explicita = true; } else { cantidad = undefined; }
+      }
       if (cantidad === undefined) {
-        [cantidad, linea, explicita] = sacarCantidad(linea);
+        if (precios) { cantidad = 1; explicita = null; } else [cantidad, linea, explicita] = sacarCantidad(linea);
       }
     } else {
       [precio, linea] = sacarPrecio(linea);
+      if (precios && precio === null) [precio, linea] = sacarPrecioFinal(linea, productos, indice);
+      const antes = linea;
       [cantidad, linea, explicita] = sacarCantidad(linea);
+      // En una lista de precios la cantidad es opcional: si quitar ese número empeora el empate ("1800 Reposado"), era parte del nombre
+      if (precios && explicita !== null && linea !== antes) {
+        const con = empatarProducto(antes, productos, indice), sin = empatarProducto(linea, productos, indice);
+        if (con.sku && con.puntos >= (sin.sku ? sin.puntos : 0)) { cantidad = 1; linea = antes; explicita = null; }
+      }
       // "Aperol 9" / "Don Julio Blanco 3": número al final sin separador. Puede ser parte del nombre ("Glenfiddich 12") o la cantidad:
       // se queda con la lectura que mejor empata con el catálogo (si empatan, el número es del nombre).
-      if (explicita === null) {
+      if (explicita === null && !precios) {
         const m = /^(.*\S)\s+(\d{1,4})\s*$/.exec(linea);
         if (m) {
           const entero = empatarProducto(linea, productos, indice), sinNumero = empatarProducto(m[1], productos, indice);
@@ -163,7 +197,8 @@ export function interpretarLista(texto, productos, opciones = {}) {
     // Charla ("Buenas tardes, me mandas:"): ni producto, ni cantidad, ni precio → no es un renglón
     if (e.confianza === 'sin' && explicita === null && precio === null) { ignoradas.push({ n, texto: crudo }); continue; }
     const avisos = [];
-    if (explicita === null) avisos.push('No encontré la cantidad: puse 1.');
+    if (precios) { if (precio === null || !(precio > 0)) avisos.push('No encontré el precio: escríbelo.'); }
+    else if (explicita === null) avisos.push('No encontré la cantidad: puse 1.');
     else if (explicita === false) avisos.push('Tomé ese número como cantidad: revísalo.');
     if (!(cantidad > 0)) { avisos.push('La cantidad no es válida.'); cantidad = 1; }
     renglones.push({ linea: n, texto: crudo, buscado: linea, cantidad, precio: precio !== null && precio >= 0 ? precio : null, sku: e.sku, confianza: e.confianza, alternativas: e.alternativas, avisos });

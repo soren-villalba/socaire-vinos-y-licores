@@ -132,3 +132,47 @@ test('texto vacío', () => {
   assert.deepEqual(interpretarLista('', productos).renglones, []);
   assert.deepEqual(interpretarLista('   \n\n', productos).renglones, []);
 });
+
+// --- Lista de precios (Captura del día) ---
+const precio = (texto) => interpretarLista(texto, productos, { modo: 'precios' }).renglones[0];
+
+test('precios: número final sin $ es el precio', () => {
+  for (const [t, v] of [['Glenfiddich 12  950.00', 950], ['Aperol - 389', 389], ['Don Julio Blanco: 1,250', 1250], ['Aperol 389,50', 389.5], ['Don Julio Reposado $1,180.00', 1180]]) {
+    const r = precio(t);
+    assert.ok(r.sku, t);
+    assert.equal(r.precio, v, t);
+    assert.deepEqual(r.avisos, [], t);
+  }
+  assert.equal(precio('Glenfiddich 12  950.00').sku, 'GLEN12');
+});
+test('precios: número pegado al nombre solo es precio si sin él empata mejor', () => {
+  const a = precio('Glenfiddich 12 950');
+  assert.equal(a.sku, 'GLEN12');
+  assert.equal(a.precio, 950);
+  const b = precio('Glenfiddich 12');
+  assert.equal(b.sku, 'GLEN12');
+  assert.equal(b.precio, null);
+  assert.match(b.avisos.join(' '), /precio/);
+});
+test('precios: "1800 Reposado 450.00" no pierde el 1800 como cantidad', () => {
+  const r = precio('1800 Reposado 450.00');
+  assert.equal(r.sku, 'H1800R');
+  assert.equal(r.precio, 450);
+});
+test('precios: columnas de Excel sin $ ni decimales', () => {
+  const r = precio('GLENFIDDICH 12 AÑOS 750 ML\t950');
+  assert.equal(r.sku, 'GLEN12');
+  assert.equal(r.precio, 950);
+  const c = precio('APEROL 700 ML\t6\t389');
+  assert.equal(c.sku, 'APE');
+  assert.equal(c.precio, 389);
+  assert.equal(c.cantidad, 6);
+});
+test('precios: repetidos no se suman, queda cada renglón', () => {
+  const r = interpretarLista('Aperol $380\nAperol $389', productos, { modo: 'precios' }).renglones;
+  assert.equal(r.length, 2);
+});
+test('precios: el modo normal no cambia', () => {
+  assert.equal(una('Aperol 9').cantidad, 9);
+  assert.equal(una('Aperol 9').precio, null);
+});
