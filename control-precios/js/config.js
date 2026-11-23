@@ -1,7 +1,8 @@
-// Conexión a Supabase (proyecto socaire-pedidos; las tablas del control de precios empiezan con cp_).
+// Conexión a Supabase: proyecto propio de Socaire (ref pggmxujnqazylkmankar, desde 2026-11-22; antes compartía socaire-pedidos).
+// Las tablas del control de precios empiezan con cp_.
 // La llave publicable es pública por diseño: los datos los protege la seguridad por fila (solo el dueño registrado).
-export const SUPABASE_URL = 'https://tmbwhtzvexwykoccngwu.supabase.co';
-export const SUPABASE_KEY = 'sb_publishable_WaDKtm_Ywdhn3-7Ve-RCvA_hFSp0nFb';
+export const SUPABASE_URL = 'https://pggmxujnqazylkmankar.supabase.co';
+export const SUPABASE_KEY = 'sb_publishable_bAH4RKpwnmCHfULnhQvrkg_L3ukD-Xe';
 
 // Librerías (versiones fijas)
 export const CDN = {

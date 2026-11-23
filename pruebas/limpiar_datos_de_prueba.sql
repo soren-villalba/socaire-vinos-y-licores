@@ -1,5 +1,5 @@
 -- Borra TODOS los datos de operación del control de precios (tablas cp_) para empezar en limpio en producción.
--- Úsalo en Supabase > proyecto socaire-pedidos > SQL Editor.
+-- Úsalo en Supabase > proyecto de Socaire (ref pggmxujnqazylkmankar) > SQL Editor.
 -- NO toca la configuración (cp_config, cp_categorias, cp_palabras_categoria, cp_ieps_tramos), ni a los dueños (cp_duenos),
 -- ni ninguna tabla de la app de pedidos (las que no empiezan con cp_).
 -- Después: entra a la app > Datos y respaldo > Importar o restaurar, con el Excel v9.

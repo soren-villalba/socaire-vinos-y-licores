@@ -6,13 +6,14 @@ Reemplaza el Excel `Control_Precios_Vinos_Licores_v9` (control de precios, compr
 - `control-precios/` — la app: sitio estático sin build (Preact + htm desde CDN, módulos ES). Entrada `index.html`, lógica en `js/`, pantallas en `js/vistas/`, pruebas en `tests/`.
 - `migraciones/` — SQL aplicado a la base real, en orden por fecha. Siempre aditivas.
 - `guia-de-uso/` — guía para el equipo y guion de inventario/códigos.
+- `migracion-supabase/` — guía y scripts para pasar todo lo `cp_` a un proyecto de Supabase propio (`GUIA.md`, `migrar.ps1`/`migrar.sh`, inventario, conteos y huellas, limpieza).
 - `pruebas/` — guías de prueba, datos de prueba y `limpiar_datos_de_prueba.sql`.
 - `_respaldos/` — copias manuales históricas de la app (anteriores a git). No editar.
 - `IDEAS.md` — backlog. `PROMPT-nueva-sesion_codigo-unico-y-multitenant.md` — plan maestro de código único / multi-tenant.
 - `.claude/serve.mjs` + `.claude/launch.json` — servidor local (`control-precios`, puerto 5173).
 
 ## Datos
-Supabase, proyecto **socaire-pedidos** (ref `tmbwhtzvexwykoccngwu`). Todas las tablas de esta app empiezan con `cp_`; **nunca tocar tablas sin ese prefijo** (son de otra app de pedidos). Solo usuarios en `cp_duenos` acceden (RLS). La llave publicable en `js/config.js` es pública por diseño; no poner nunca llaves `service_role`/secretas en el repo.
+Supabase, proyecto propio de Socaire (ref `pggmxujnqazylkmankar`, us-east-1), desde el 22/11/2026. Antes vivía en **socaire-pedidos** (ref `tmbwhtzvexwykoccngwu`), compartido con otra app de pedidos: ahí queda una copia de respaldo de lo `cp_` (no usarla ni escribir en ella; borrarla solo después del 22/12/2026 con `migracion-supabase/02_borrar_objetos_cp.sql`) y **nunca se tocan sus tablas sin prefijo**. Todas las tablas de esta app siguen empezando con `cp_`. Solo usuarios en `cp_duenos` acceden (RLS). La llave publicable en `js/config.js` es pública por diseño; no poner nunca llaves `service_role`/secretas en el repo.
 Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; probar funciones en transacciones revertidas (`setval` NO se revierte: regresar `cp_unidades_seq` y `cp_ventas_id_seq` a mano).
 
 ## Probar
@@ -45,4 +46,4 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 - Limpiar datos de prueba (`pruebas/limpiar_datos_de_prueba.sql`, o importar el Excel v9 real en Datos y respaldo).
 - Publicar en Netlify (`control-precios/netlify.toml` ya listo; carpeta a publicar: `control-precios`).
 - Probar con pistola/impresora y sesión real los traspasos con botellas (guía: sección 7 de `pruebas/GUIA-pistola-e-impresora.md`).
-- Aplicar `migraciones/2026-11-22_control_por_peso.sql` en la base real (sin ella, Control por peso muestra un aviso y lo demás sigue igual).
+- Limpiar lo `cp_` del proyecto viejo socaire-pedidos: no antes del 22/12/2026 (`migracion-supabase/GUIA.md`, paso 12).
