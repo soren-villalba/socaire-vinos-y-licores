@@ -35,10 +35,10 @@ foreach ($t in 'pg_dump', 'pg_restore', 'psql') { if (-not (Get-Command $t -Erro
 # --- Cadenas de conexión ---------------------------------------------------------------------------
 function PideConexion($cual) {
   $c = (Read-Host "Pega la cadena 'Session pooler' del proyecto $cual").Trim()
-  if ($c -match '\[YOUR-PASSWORD\]') {
+  if ($c -match '\[YOUR-(DATABASE-)?PASSWORD\]') {
     $s = Read-Host "Contraseña de la base del proyecto $cual" -AsSecureString
     $p = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s))
-    $c = $c.Replace('[YOUR-PASSWORD]', [Uri]::EscapeDataString($p))
+    $c = $c -replace '\[YOUR-(DATABASE-)?PASSWORD\]', [Uri]::EscapeDataString($p).Replace('$', '$$')
   }
   if ($c -notmatch 'sslmode=') { if ($c.Contains('?')) { $c += '&sslmode=require' } else { $c += '?sslmode=require' } }
   return $c

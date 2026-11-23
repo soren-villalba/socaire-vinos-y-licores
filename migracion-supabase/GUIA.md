@@ -73,7 +73,7 @@ Descarga el repo de GitHub (botón **Code → Download ZIP**) y descomprímelo, 
 
 ## Paso 5. Copiar
 
-1. En cada proyecto (viejo y nuevo): botón **Connect** (arriba) → **Session pooler** → copia la cadena. Se ve así: `postgresql://postgres.<ref>:[YOUR-PASSWORD]@aws-0-<región>.pooler.supabase.com:5432/postgres`. Usa la de "Session pooler", no la "Direct connection" (esa no funciona en la mayoría de las redes de casa).
+1. En cada proyecto (viejo y nuevo): botón **Connect** (arriba) → cuadro **Direct** ("Connection string") → en **Method** elige **Session pooler** → copia la cadena. Se ve así: `postgresql://postgres.<ref>:[YOUR-PASSWORD]@aws-0-<región>.pooler.supabase.com:5432/postgres` (a veces dice `[YOUR-DATABASE-PASSWORD]`; da igual). Debe terminar en `:5432/postgres`; la del puerto 6543 no sirve. Otra opción: en la pestaña ORM (Prisma), el renglón `DIRECT_URL`. Usa la de "Session pooler", no la "Direct connection" (esa no funciona en la mayoría de las redes de casa).
 2. Abre PowerShell en la carpeta `migracion-supabase` y corre:
    ```
    powershell -ExecutionPolicy Bypass -File .\migrar.ps1
