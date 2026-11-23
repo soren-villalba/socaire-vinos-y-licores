@@ -7,4 +7,4 @@ description: Crea y aplica una migración SQL a la base Supabase de la app (tabl
 2. Tablas nuevas: activa RLS y limita a dueños (`cp_duenos`), igual que las existentes. Bitácoras tipo `cp_unidad_movs` son append-only.
 3. Antes de aplicar, haz punto de retorno (skill `punto-de-retorno`) y muestra el SQL al usuario para su visto bueno: es la base real.
 4. Prueba funciones en una transacción con ROLLBACK. `setval` no se revierte: regresa `cp_unidades_seq` y `cp_ventas_id_seq` a mano.
-5. Aplica con el conector de Supabase (proyecto socaire-pedidos, ref `tmbwhtzvexwykoccngwu`) o pide al usuario pegarlo en el SQL Editor, y anota la migración en CLAUDE.md/IDEAS.md si cambia el modelo.
+5. Aplica con el conector de Supabase (proyecto propio de Socaire, ref `pggmxujnqazylkmankar`; nunca en socaire-pedidos) o pide al usuario pegarlo en el SQL Editor, y anota la migración en CLAUDE.md/IDEAS.md si cambia el modelo.

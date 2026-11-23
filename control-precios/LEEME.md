@@ -12,13 +12,13 @@ por producto, gráfica, lista de precios, catálogo, cotización y configuració
 
 ## Dónde viven los datos
 
-Supabase, proyecto **socaire-pedidos**. Todas las tablas del control de precios empiezan con `cp_`
+Supabase, proyecto propio de Socaire (ref `pggmxujnqazylkmankar`). Todas las tablas del control de precios empiezan con `cp_`
 y no tocan las de la app de pedidos. Solo el usuario registrado como dueño (tabla `cp_duenos`)
 puede ver o cambiar datos.
 
 ## Primer uso
 
-1. **Crear tu usuario**: en Supabase → proyecto socaire-pedidos → Authentication → Users → *Add user*
+1. **Crear tu usuario**: en Supabase → proyecto de Socaire → Authentication → Users → *Add user*
    (correo y contraseña, marca *Auto Confirm User*).
 2. **Registrarlo como dueño** (SQL Editor, cambia el correo):
    ```sql

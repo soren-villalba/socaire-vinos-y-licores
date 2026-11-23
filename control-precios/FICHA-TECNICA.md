@@ -1,7 +1,7 @@
 # Ficha técnica · Control de precios (Grupo 10 Roduc)
 
 Documento de referencia del producto. Fecha de corte: 10/11/2026 (inventario y código único por botella agregados ese día).
-Datos tomados del código en `control-precios/` y de la base Supabase `socaire-pedidos` (solo tablas `cp_`).
+Datos tomados del código en `control-precios/` y de la base Supabase propia de Socaire (ref `pggmxujnqazylkmankar`; tablas `cp_`).
 
 ---
 
@@ -66,7 +66,7 @@ Funciones transversales:
 
 ```
 Navegador (SPA estática)  ──HTTPS──▶  Supabase (Postgres + Auth + RLS)
-   Preact + htm (CDN)                    proyecto socaire-pedidos
+   Preact + htm (CDN)                    proyecto Socaire (propio)
    ES modules, sin build                 tablas cp_*, funciones RPC cp_*
 ```
 
