@@ -128,3 +128,35 @@ export function resumenBotellas(botellas, pesajes) {
     };
   });
 }
+
+// ---------- Producto nuevo desde el alta (botellas que aún no están en el Catálogo) ----------
+// Pedido del usuario (30/11/2026): pesar muchas botellas en el CEDIS de un cliente, incluidas las que no están en el
+// Catálogo. Se da de alta un producto mínimo (nombre, categoría y ml) y, si se escaneó, se liga su código de barras para
+// que la siguiente botella igual se reconozca sola. No toca existencias: un producto sin compras tiene existencia 0.
+
+/** Presentaciones más comunes, para elegir con un toque en el celular. */
+export const PRESENTACIONES_ML = [750, 1000, 700, 1750, 375, 200];
+export const PREFIJO_SKU_PESO = 'PESO-';
+
+/** Siguiente SKU libre para un producto dado de alta desde el control por peso: PESO-0001, PESO-0002… */
+export function skuNuevo(productos, prefijo = PREFIJO_SKU_PESO) {
+  const re = new RegExp('^' + prefijo.replace(/[-]/g, '\\-') + '(\\d+)$', 'i');
+  const max = (productos || []).reduce((m, p) => { const x = re.exec(String(p.sku || '')); return x ? Math.max(m, Number(x[1])) : m; }, 0);
+  return prefijo + String(max + 1).padStart(4, '0');
+}
+
+/** ¿Parece un código de barras de fábrica (EAN/UPC) y no un nombre? */
+export const pareceCodigoBarras = (t) => /^\d{8,14}$/.test(String(t || '').replace(/[\s-]/g, ''));
+
+/** Revisa el producto nuevo. Regresa la lista de errores (vacía si está bien). */
+export function validarProductoNuevo({ producto, categoria, ml, densidad }, productos = []) {
+  const errores = [];
+  const nombre = String(producto || '').trim();
+  if (nombre.length < 3) errores.push('Escribe el nombre del producto (marca y variedad), por ejemplo "Don Julio 70".');
+  if (!categoria) errores.push('Elige la categoría.');
+  if (!(ml > 0) || ml > 20000) errores.push('Escribe la presentación en ml (por ejemplo 750).');
+  if (!(densidad > 0.5 && densidad < 2)) errores.push('La categoría no tiene densidad: escríbela (por ejemplo 0.95 para destilados).');
+  const igual = (productos || []).find((p) => String(p.producto || '').trim().toLowerCase() === nombre.toLowerCase() && Number(p.presentacion_ml) === Number(ml));
+  if (nombre && igual) errores.push(`Ya existe en el Catálogo como ${igual.producto} · ${igual.sku}. Elígelo en la lista de productos.`);
+  return errores;
+}

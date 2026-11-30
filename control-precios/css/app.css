@@ -514,3 +514,8 @@ td.folio, th.folio { white-space: nowrap; }
 .tr-linea .tr-quitar { position: absolute; }
 @media (max-width: 640px) { .tr-linea { grid-template-columns: 1fr 1fr; } .tr-linea .selprod { grid-column: 1 / -1; } }
 .sel-ub { min-width: 190px; }
+/* Alta de botella: producto nuevo al vuelo y captura en serie */
+.selprod-lista li.selprod-nuevo { border-top: 1px solid var(--linea); margin-top: 4px; color: var(--marca); justify-content: flex-start; }
+.ml-rapido { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.ml-rapido .btn.mini { min-width: 56px; }
+.ml-rapido .btn.mini.on { background: var(--marca); color: var(--sobre-marca); border-color: var(--marca); }

@@ -85,3 +85,26 @@ test('tara de referencia, densidad por categoría y resumen', () => {
   assert.equal(r.shots_quedan, 10);
   assert.equal(r.merma_shots, -2);
 });
+
+import { skuNuevo, pareceCodigoBarras, validarProductoNuevo } from '../js/peso.js';
+
+test('producto nuevo: SKU PESO- consecutivo', () => {
+  assert.equal(skuNuevo([]), 'PESO-0001');
+  assert.equal(skuNuevo([{ sku: 'TEQ-1' }, { sku: 'PESO-0007' }, { sku: 'peso-0003' }]), 'PESO-0008');
+});
+
+test('producto nuevo: código de barras vs nombre', () => {
+  assert.equal(pareceCodigoBarras('7501035010000'), true);
+  assert.equal(pareceCodigoBarras('Don Julio 70'), false);
+  assert.equal(pareceCodigoBarras('1234'), false);
+});
+
+test('producto nuevo: validaciones', () => {
+  const ok = { producto: 'Don Julio 70', categoria: 'Tequila', ml: 700, densidad: 0.95 };
+  assert.deepEqual(validarProductoNuevo(ok, []), []);
+  assert.equal(validarProductoNuevo({ ...ok, producto: 'x' }).length, 1);
+  assert.equal(validarProductoNuevo({ ...ok, ml: null }).length, 1);
+  assert.equal(validarProductoNuevo({ ...ok, densidad: null }).length, 1);
+  assert.equal(validarProductoNuevo(ok, [{ sku: 'A1', producto: 'don julio 70', presentacion_ml: 700 }]).length, 1);
+  assert.deepEqual(validarProductoNuevo(ok, [{ sku: 'A1', producto: 'Don Julio 70', presentacion_ml: 750 }]), []);
+});

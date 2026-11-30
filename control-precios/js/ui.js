@@ -148,7 +148,7 @@ const round6 = (v) => Math.round(v * 1e6) / 1e6;
 
 // Selector de producto con búsqueda (SKU o nombre)
 // onCodigo (opcional): recibe lo escrito al presionar Enter (la pistola teclea el código y Enter). Si regresa true, ya lo atendió.
-export function SelProducto({ productos, value, onChange, placeholder = 'Buscar producto o SKU…', onCodigo }) {
+export function SelProducto({ productos, value, onChange, placeholder = 'Buscar producto o SKU…', onCodigo, onNuevo }) {
   const prod = productos.find((p) => p.sku === value);
   const nombre = (p) => `${p.producto} · ${p.sku}`;
   const [txt, setTxt] = useState(prod ? nombre(prod) : value || '');
@@ -160,7 +160,7 @@ export function SelProducto({ productos, value, onChange, placeholder = 'Buscar 
     const p = productos.find((x) => x.sku === value);
     if (p) setTxt(nombre(p));
     else if (document.activeElement !== caja.current) setTxt(value || '');
-  }, [value]);
+  }, [value, productos]);
   // Lista propia (no <datalist>): cada palabra escrita debe estar en el nombre o en el SKU, sin importar mayúsculas ni acentos.
   const sinAcento = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const opciones = useMemo(() => {
@@ -191,6 +191,8 @@ export function SelProducto({ productos, value, onChange, placeholder = 'Buscar 
       ${opciones.length ? opciones.map((p, i) => html`<li role="option" key=${p.sku} class=${i === pos ? 'on' : ''}
         onMouseDown=${(e) => { e.preventDefault(); elegir(p); }} onClick=${(e) => { e.preventDefault(); e.stopPropagation(); }}>${p.producto}<small>${p.sku}</small></li>`)
         : html`<li class="vacio">No encontré ese producto. Prueba con otra palabra del nombre.</li>`}
+      ${onNuevo && txt.trim() && !productos.some((p) => nombre(p) === txt) ? html`<li role="option" class="selprod-nuevo"
+        onMouseDown=${(e) => { e.preventDefault(); setAbierto(false); onNuevo(txt.trim()); }} onClick=${(e) => { e.preventDefault(); e.stopPropagation(); }}>Dar de alta como producto nuevo: <b>${txt.trim()}</b></li>` : null}
     </ul>` : null}
   </span>`;
 }
