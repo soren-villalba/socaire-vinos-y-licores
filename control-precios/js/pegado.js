@@ -80,7 +80,7 @@ function parecido(qTok, p, indice) {
   return Math.min(puntos, 1);
 }
 
-export function indiceProductos(productos) {
+function indiceProductos(productos) {
   const idx = new Map();
   for (const p of productos) {
     idx.set(p.sku, new Set(significativos([p.producto, p.marca || '', p.palabra_distintiva || ''].join(' '))));

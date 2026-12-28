@@ -40,10 +40,13 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 - Shot por defecto 44 ml (750 ml = 17 shots), editable en Configuración y por botella. Tolerancia 5% del líquido lleno, editable en Configuración.
 - Teórico = real del pesaje anterior (o líquido lleno) − shots vendidos en Wansoft × gramos por shot. Real = báscula − tara. Fuera de tolerancia: Merma (falta) o Sobrante (sobra).
 - NUNCA aceptar el alta de una botella abierta (tara y salubridad): casilla de sello obligatoria, tara mínima 50 g y tara parecida a la de otras botellas del mismo SKU.
-- Pesajes append-only. No hay integración con Wansoft: los shots se teclean por pesaje o salen del reporte pegado en Pesar con reporte (`js/wansoft.js`, `js/vistas/peso-corte.js`, pruebas `tests/wansoft.test.mjs`).
-- Pesar con reporte: solo se cuenta solo el nombre que coincide por completo; cocteles y botellas completas los decide la persona (se recuerda en localStorage `cp_wansoft_nombres`). Con varias botellas del mismo SKU hay que pesarlas todas y los shots se reparten según lo que bajó cada una.
+- Pesajes append-only. No hay integración con Wansoft: los shots se teclean por pesaje o salen del Excel "Ventas por sucursal" en Pesar con reporte.
+- Reporte, items y recetas de Wansoft: `js/wansoft.js` (pruebas `tests/wansoft.test.mjs`, con datos inventados), pantallas `js/vistas/wansoft.js` (Items de Wansoft, Recetas) y `js/vistas/peso-corte.js`, migración `migraciones/2026-12-28_items_y_recetas_wansoft.sql`. Solo bebidas con licor quedan por decidir; comida, refrescos, cerveza y botellas completas no se cuentan salvo que la persona lo cambie. No se guarda ninguna venta ni importe del reporte.
+- Con varias botellas del mismo SKU hay que pesarlas todas y los shots se reparten según lo que bajó cada una. No se guarda ningún pesaje mientras haya bebidas vendidas sin decidir o sin receta.
+- El repositorio es público: nunca subir reportes reales de Wansoft ni sus datos.
 
 ## Pendiente (por decisión del usuario: esperar)
+- Aplicar `migraciones/2026-12-28_items_y_recetas_wansoft.sql` en la base real (sin ella, Items, Recetas y Pesar con reporte muestran un aviso).
 - Limpiar datos de prueba (`pruebas/limpiar_datos_de_prueba.sql`, o importar el Excel v9 real en Datos y respaldo).
 - Publicar en Netlify (`control-precios/netlify.toml` ya listo; carpeta a publicar: `control-precios`).
 - Probar con pistola/impresora y sesión real los traspasos con botellas (guía: sección 7 de `pruebas/GUIA-pistola-e-impresora.md`).

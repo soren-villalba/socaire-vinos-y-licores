@@ -16,6 +16,7 @@ import { InvEtiquetas } from './vistas/inventario-etiquetas.js';
 import { InvTraspasos } from './vistas/traspasos.js';
 import { PesoBotellas, PesoPesar, PesoAlta } from './vistas/peso.js';
 import { PesoCorte } from './vistas/peso-corte.js';
+import { WansoftItems, Recetas } from './vistas/wansoft.js';
 
 const RUTAS = [
   { r: 'inicio', t: 'Hoy', i: 'inicio', V: Inicio },
@@ -46,6 +47,8 @@ const RUTAS = [
   { r: 'peso-pesar', t: 'Pesar botella', V: PesoPesar, padre: 'peso' },
   { r: 'peso-corte', t: 'Pesar con reporte', V: PesoCorte, padre: 'peso' },
   { r: 'peso-alta', t: 'Alta de botella', V: PesoAlta, padre: 'peso' },
+  { r: 'peso-items', t: 'Items de Wansoft', V: WansoftItems, padre: 'peso' },
+  { r: 'peso-recetas', t: 'Recetas', V: Recetas, padre: 'peso' },
   { r: 'config', t: 'Configuración', i: 'ajustes', V: Config },
   { r: 'datos', t: 'Datos y respaldo', i: 'datos', V: Datos },
 ];
@@ -53,7 +56,7 @@ const RUTAS = [
 const SECCIONES = {
   analisis: { t: 'Análisis', i: 'barras', rutas: ['resultados', 'por-producto', 'grafica'] },
   productos: { t: 'Productos', i: 'caja', rutas: ['catalogo', 'lista'] },
-  peso: { t: 'Control por peso', i: 'botella', rutas: ['peso-botellas', 'peso-pesar', 'peso-corte', 'peso-alta'] },
+  peso: { t: 'Control por peso', i: 'botella', rutas: ['peso-botellas', 'peso-pesar', 'peso-corte', 'peso-alta', 'peso-items', 'peso-recetas'] },
   inventario: { t: 'Inventario', i: 'codigo', rutas: ['inv-existencias', 'inv-escanear', 'inv-recibir', 'inv-surtir', 'inv-traspasos', 'inv-conteo', 'inv-codigos', 'inv-etiquetas', 'inv-movimientos'] },
 };
 const MENU = [

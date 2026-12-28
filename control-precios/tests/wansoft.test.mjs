@@ -1,64 +1,70 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { leerReporte, leerServicio, sugerir, aplicarMemoria, repartir, armarGrupos, claveNombre } from '../js/wansoft.js';
+import { leerLibro, tipoItem, unirItems, faltaEn, sugeridor, consumosDe, repartir, armarGrupos } from '../js/wansoft.js';
 
-const P = (sku, producto) => ({ sku, producto });
-const productos = [
-  P('DJ70', 'DON JULIO AÑEJO 70 700 ML'), P('DJB', 'DON JULIO BLANCO 700 ML'), P('DJR', 'DON JULIO REPOSADO 700 ML'),
-  P('1800R', '1800 REPOSADO 700 ML'), P('ABS', 'ABSOLUT REGULAR 750 ML'), P('ABM', 'ABSOLUT MANGO 750 ML'),
-  P('JCR', 'JOSE CUERVO TRADICIONAL REPOSADO 695 ML'), P('B18', 'BUCHANANS 18 AÑOS 750 ML'), P('L43', 'LICOR 43 700 ML'),
+// Mismo acomodo que el Excel de Wansoft (tablas lado a lado), con nombres y cantidades inventados.
+const N = null;
+const portada = [[N, 'Ventas por Sucursal'], [N, N, 'Del 2026-01-05 al 2026-01-11'], [N, N, 'Sucursal Ejemplo']];
+const resumen = [
+  [N, N, 'Ventas por hora', N, N, 'Ventas por platillo / artículo'],
+  [N, 'Hora', 'Monto', N, 'Clave Platillo/Artículo', 'Nombre Platillo/Artículo', 'Grupo', 'Cantidad', 'Subtotal', N,
+    'Clave Platillo/Artículo', 'Nombre Platillo/Artículo', 'Tamaño', 'Cantidad', N, 'Grupo', 'Clave Platillo/Artículo', 'Nombre Platillo/Artículo', 'Tamaño', 'Cantidad'],
+  [N, '13', 10, N, 'T1', 'DON JULIO 70 COPA', 'DESTILADOS POR COPA', 7, 100, N, 'T1', 'DON JULIO 70 COPA', 'Normal', 6, N, 'CAFE', 'S1', 'SHOT LICOR 43', 'Normal', 1],
+  [N, N, N, N, 'C1', 'CARAJILLO', 'CAFE', 4, 100, N, 'T1', 'DON JULIO 70 COPA', 'Normal', 1, N, 'CAFE', 'S1', 'SHOT LICOR 43', 'Grande', 2],
+  [N, N, N, N, 'S1', 'SHOT LICOR 43', 'CAFE', 0, 0, N, 'C1', 'CARAJILLO', 'Normal', 4],
+  [N, N, N, N, 'B1', 'HAMBURGUESA', 'BURGERS', 20, 100],
 ];
+
+test('lee el Excel: sucursal, periodo, items y modificadores, sin duplicar la tabla por tamaño', () => {
+  const r = leerLibro([portada, resumen]);
+  assert.deepEqual([r.sucursal, r.desde, r.hasta], ['Sucursal Ejemplo', '2026-01-05', '2026-01-11']);
+  assert.deepEqual(r.items.map((x) => [x.clave, x.cantidad]), [['T1', 7], ['C1', 4], ['S1', 3], ['B1', 20]]);
+  assert.equal(leerLibro([portada]), null);
+});
+
+const tipo = (nombre, grupo) => tipoItem({ nombre, grupo });
+test('separa licor, otras bebidas y lo demás', () => {
+  for (const g of ['DESTILADOS POR COPA', 'MIXOLOGÍA DE AUTOR', 'VINO COPEO', 'DOBLES TEQUILAS', 'BRANDY/COGNAC']) assert.equal(tipo('X', g), 'licor', g);
+  for (const g of ['REFRESCOS', 'CERVEZA DE BOTELLA', 'TAP', 'MOCKTAIL KIDS', 'CAFE', 'MODIFICADORES DESTILADOS']) assert.equal(tipo('X', g), 'bebida', g);
+  for (const g of ['BURGERS', 'PARA EL CENTRO', 'MODIFICADORES DE COMPOSICIÓN', 'ARCADE', null]) assert.equal(tipo('X', g), 'otro', String(g));
+  assert.equal(tipo('CARAJILLO', 'CAFE'), 'licor');
+  assert.equal(tipo('AGUA SANGRIA', 'REFRESCOS'), 'bebida');
+});
+
+test('items nuevos: licor por decidir; botella completa, refresco y comida sin contar; lo guardado manda', () => {
+  const rep = [['1', 'DON JULIO 70 COPA', 'DESTILADOS POR COPA'], ['2', 'BOT DON JULIO 70', 'DESTILADOS POR BOTELLA'], ['3', 'COLA', 'REFRESCOS'], ['4', 'TACOS', 'PLATOS'], ['5', 'CARAJILLO', 'CAFE']]
+    .map(([clave, nombre, grupo]) => ({ clave, nombre, grupo, cantidad: 1 }));
+  const u = unirItems(rep, [{ clave: '5', nombre: 'CARAJILLO', contar: true }, { clave: '9', nombre: 'VIEJO', grupo: 'CAFE', contar: false }], [{ clave: '5', sku: 'L43', ml: 60 }]);
+  assert.deepEqual(u.map((x) => x.contar), [null, false, false, false, true, false]);
+  assert.deepEqual(u[4].receta, [{ sku: 'L43', ml: 60 }]);
+  assert.equal(u[5].cantidad, null);
+  assert.deepEqual([faltaEn(u[0]), faltaEn(u[1]), faltaEn(u[4]), faltaEn({ contar: true, receta: [] })], ['decidir', null, null, 'receta']);
+});
+
+test('sugiere el producto de cada copa, con las abreviaturas de Wansoft', () => {
+  const P = (sku, producto, presentacion_ml) => ({ sku, producto: `${producto} ${presentacion_ml} ML`, presentacion_ml });
+  const prods = [P('DJ70', 'DON JULIO AÑEJO 70', 700), P('DJB', 'DON JULIO BLANCO', 700), P('MD3', 'MAESTRO DOBEL DIAMANTE', 3000), P('MD', 'MAESTRO DOBEL DIAMANTE', 700),
+    P('JWB', 'JW BLACK LABEL', 750), P('JCP', 'JOSE CUERVO TRADICIONAL PLATA', 695), P('JCR', 'JOSE CUERVO TRADICIONAL REPOSADO', 695), P('APE', 'APEROL', 700)];
+  const s = sugeridor(prods);
+  const de = (nombre, f = s) => { const r = f({ nombre }); return r && r.seguro ? r.sku : null; };
+  assert.equal(de('DON JULIO 70 COPA'), 'DJ70');
+  assert.equal(de('MTRO TEQ DOBEL DIAMANTE COPA'), 'MD');
+  assert.equal(de('MTRO TEQ DOBEL DIAMANTE COPA', sugeridor(prods, ['MD3'])), 'MD3');
+  assert.equal(de('J.W. BLACK LABEL COPA'), 'JWB');
+  assert.equal(de('TRADICIONAL PLATA COPA'), 'JCP');
+  assert.equal(de('APEROL SPRITZ'), null); // coctel: necesita receta
+  assert.equal(de('DON JULIO COPA'), null); // ¿cuál?
+  assert.equal(s({ nombre: 'DOBLE DON JULIO BLANCO' }).doble, true);
+});
+
+test('ventas por receta: un coctel descuenta los ml de cada licor', () => {
+  const c = consumosDe([{ nombre: 'NEGRONI', contar: true, cantidad: 2, receta: [{ sku: 'A', ml: 66 }, { sku: 'B', ml: null }] },
+    { nombre: 'COPA A', contar: true, cantidad: 3, receta: [{ sku: 'A', ml: null }] }, { nombre: 'NO', contar: false, cantidad: 9, receta: [{ sku: 'A', ml: 50 }] }]);
+  const g = armarGrupos({ botellas: [bot(1, 'A'), bot(2, 'B')], pesajes: [], consumos: c, pesos: {} });
+  assert.deepEqual(g.map((x) => x.shots), [6, 2]);
+});
+
 const bot = (id, sku, extra = {}) => ({ id, sku, producto: sku, densidad: 0.95, liquido_g: 712.5, tara_g: 500, shot_ml: 44, gramos_shot: 41.8, ...extra });
-
-test('reporte con encabezados: usa sus columnas, salta totales y suma repetidos', () => {
-  const t = 'Clave\tProducto\tPrecio\tCantidad\tImporte\n101\tDON JULIO 70\t180.00\t4.00\t720.00\n\tTEQUILAS\t\t\t\n102\tSHOT 1800 REPOSADO\t120\t3\t360\n101\tDon Julio 70\t180\t2\t360\n\tTotal\t\t9\t1440';
-  const r = leerReporte(t, productos);
-  assert.equal(r.conEncabezado, true);
-  assert.deepEqual(r.lineas.map((l) => [l.nombre, l.cantidad]), [['DON JULIO 70', 6], ['SHOT 1800 REPOSADO', 3]]);
-  assert.deepEqual(r.sinCantidad, ['TEQUILAS']);
-});
-
-test('columnas sin encabezado: primer número después del nombre, o el de antes', () => {
-  assert.deepEqual(leerReporte('101\tDON JULIO 70\t4\t$720.00\n3\tLICOR 43', productos).lineas.map((l) => l.cantidad), [4, 3]);
-  assert.equal(leerReporte('DON JULIO 70   5   $900.00', productos).lineas[0].cantidad, 5);
-});
-
-test('renglones sueltos: no confunde los números del nombre con la cantidad', () => {
-  const r = leerReporte('1800 Reposado 4\n4 Don Julio 70\nDon Julio 70 x2\nLicor 43', productos);
-  assert.deepEqual(r.lineas.map((l) => [l.nombre, l.cantidad]), [['1800 Reposado', 4], ['Don Julio 70', 6]]);
-  assert.deepEqual(r.sinCantidad, ['Licor 43']);
-});
-
-test('servicio: doble, onzas y ml; la presentación no es una medida servida', () => {
-  assert.deepEqual(leerServicio('SHOT Don Julio 70'), { limpio: 'don julio 70', ml: null, botella: false });
-  assert.equal(leerServicio('Don Julio 70 doble').ml, 88);
-  assert.equal(leerServicio('Don Julio 70 1.5 oz').ml, null);
-  assert.equal(leerServicio('Don Julio 70 2oz').ml, 59.1);
-  assert.equal(leerServicio('Absolut 60 ml').ml, 60);
-  assert.equal(leerServicio('Absolut 750 ml').ml, null);
-  assert.equal(leerServicio('Botella Absolut').botella, true);
-});
-
-const una = (nombre, barra) => sugerir([{ clave: claveNombre(nombre), nombre, cantidad: 1 }], productos, barra)[0];
-
-test('solo se cuenta solo lo que coincide por completo', () => {
-  assert.equal(una('SHOT DON JULIO 70', ['DJ70']).contar, true);
-  assert.equal(una('Buchanans 18', ['B18']).contar, true);
-  assert.equal(una('Don Julio', ['DJB']).contar, null); // ¿cuál Don Julio?
-  assert.equal(una('Paloma Jose Cuervo Tradicional Reposado', ['JCR']).contar, null); // coctel
-  assert.equal(una('Carajillo Licor 43', ['L43']).contar, null);
-  assert.equal(una('Botella Don Julio 70', ['DJ70']).motivo, 'botella');
-  assert.equal(una('Botella Don Julio 70', ['DJ70']).contar, null);
-  assert.deepEqual([una('Don Julio Blanco', ['DJ70']).sku, una('Don Julio Blanco', ['DJ70']).motivo], ['DJB', 'fuera']);
-  assert.equal(una('Tacos de ribeye', ['DJ70']).motivo, 'ajeno');
-});
-
-test('la decisión de la persona manda y se recuerda por nombre', () => {
-  const l = [una('Carajillo Licor 43', ['L43'])];
-  const m = { [claveNombre('CARAJILLO  Licor 43')]: { sku: 'L43', contar: true, ml: 60 } };
-  assert.deepEqual((({ contar, ml, motivo }) => ({ contar, ml, motivo }))(aplicarMemoria(l, m, ['L43'])[0]), { contar: true, ml: 60, motivo: 'decidido' });
-  assert.equal(aplicarMemoria(l, m, ['DJ70'])[0].motivo, 'fuera');
-});
 
 test('repartir conserva el total y respeta los topes', () => {
   assert.deepEqual(repartir(6, [4, 2], [17, 17]), [4, 2]);
@@ -69,11 +75,11 @@ test('repartir conserva el total y respeta los topes', () => {
   assert.deepEqual(repartir(0, [3, 1], [10, 10]), [0, 0]);
 });
 
-const venta = (sku, cantidad, extra = {}) => ({ clave: sku, nombre: sku, sku, cantidad, contar: true, ml: null, ...extra });
+const venta = (sku, cantidad, ml = null) => ({ sku, cantidad, ml, item: sku });
 const grupo = (x) => armarGrupos({ pesajes: [], ...x })[0];
 
 test('una botella: mismo cálculo que el pesaje individual', () => {
-  const g = grupo({ botellas: [bot(1, 'A')], lineas: [venta('A', 4)], pesos: { 1: 1212.5 - 4 * 41.8 } });
+  const g = grupo({ botellas: [bot(1, 'A')], consumos: [venta('A', 4)], pesos: { 1: 1212.5 - 4 * 41.8 } });
   assert.equal(g.estado, 'listo');
   assert.equal(g.filas[0].shots, 4);
   assert.equal(g.filas[0].r.resultado, 'Cuadra');
@@ -81,28 +87,21 @@ test('una botella: mismo cálculo que el pesaje individual', () => {
 
 test('dos botellas del mismo producto: los shots se reparten según lo que bajó cada una', () => {
   const pesos = { 1: 1212.5 - 4 * 41.8, 2: 1212.5 - 2 * 41.8 };
-  const g = grupo({ botellas: [bot(1, 'A'), bot(2, 'A')], lineas: [venta('A', 6)], pesos });
+  const g = grupo({ botellas: [bot(1, 'A'), bot(2, 'A')], consumos: [venta('A', 6)], pesos });
   assert.deepEqual(g.filas.map((f) => f.shots), [4, 2]);
-  const falta = grupo({ botellas: [bot(1, 'A'), bot(2, 'A')], lineas: [venta('A', 3)], pesos });
+  const falta = grupo({ botellas: [bot(1, 'A'), bot(2, 'A')], consumos: [venta('A', 3)], pesos });
   assert.equal(falta.filas[0].r.resultado, 'Merma');
 });
 
-test('un coctel cuenta por sus ml', () => {
-  const g = grupo({ botellas: [bot(1, 'A')], lineas: [venta('A', 2, { ml: 66 })], pesos: {} });
-  assert.equal(g.shots, 3);
-  assert.equal(g.estado, 'sin-pesar');
-});
-
-test('no deja guardar a medias: falta pesar, falta revisar, venta imposible o cancelaciones de más', () => {
+test('no deja guardar a medias: falta pesar, venta imposible o cancelaciones de más', () => {
   const dos = [bot(1, 'A'), bot(2, 'A')];
-  assert.equal(grupo({ botellas: dos, lineas: [], pesos: { 1: 900 } }).estado, 'incompleto');
-  assert.equal(grupo({ botellas: [dos[0]], lineas: [venta('A', 1, { contar: null })], pesos: { 1: 900 } }).estado, 'por-revisar');
-  assert.equal(grupo({ botellas: [dos[0]], lineas: [venta('A', 40)], pesos: { 1: 600 } }).estado, 'error');
-  assert.equal(grupo({ botellas: [dos[0]], lineas: [venta('A', -1)], pesos: { 1: 900 } }).estado, 'error');
+  assert.equal(grupo({ botellas: dos, consumos: [], pesos: { 1: 900 } }).estado, 'incompleto');
+  assert.equal(grupo({ botellas: [dos[0]], consumos: [venta('A', 40)], pesos: { 1: 600 } }).estado, 'error');
+  assert.equal(grupo({ botellas: [dos[0]], consumos: [venta('A', -1)], pesos: { 1: 900 } }).estado, 'error');
 });
 
 test('parte del pesaje anterior', () => {
-  const g = grupo({ botellas: [bot(1, 'A')], pesajes: [{ id: 9, botella_id: 1, real_g: 400 }], lineas: [], pesos: { 1: 900 } });
+  const g = grupo({ botellas: [bot(1, 'A')], pesajes: [{ id: 9, botella_id: 1, real_g: 400 }], consumos: [], pesos: { 1: 900 } });
   assert.equal(g.filas[0].base, 400);
   assert.equal(g.filas[0].r.resultado, 'Cuadra');
 });
