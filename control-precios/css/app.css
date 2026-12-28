@@ -514,6 +514,20 @@ td.folio, th.folio { white-space: nowrap; }
 .tr-linea .tr-quitar { position: absolute; }
 @media (max-width: 640px) { .tr-linea { grid-template-columns: 1fr 1fr; } .tr-linea .selprod { grid-column: 1 / -1; } }
 .sel-ub { min-width: 190px; }
+/* Pesar con el reporte de Wansoft */
+.corte-leido { margin-top: 14px; }
+.corte-grupo { border: 1px solid var(--linea); border-radius: var(--radio); padding: 10px 12px; margin-top: 10px; }
+.corte-grupo .aviso { margin: 8px 0 0; }
+.corte-tit { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.corte-tit .badge { margin-left: auto; }
+.corte-bot { display: grid; grid-template-columns: minmax(0, 1fr) 160px 170px; gap: 12px; align-items: center; margin-top: 8px; scroll-margin: 90px; }
+.corte-bot .campo { margin: 0; }
+.corte-det { margin-top: 10px; font-size: 13.5px; } .corte-det summary { cursor: pointer; }
+.corte-linea { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; padding: 6px 0; border-bottom: 1px dashed var(--linea); }
+.corte-datos { display: grid; grid-template-columns: minmax(0, 1fr) 110px auto auto; gap: 8px; align-items: end; }
+.corte-datos .campo { margin: 0; }
+.corte-merma { align-self: center; font-size: 13.5px; }
+@media (max-width: 640px) { .corte-bot { grid-template-columns: 1fr 1fr; } .corte-bot > .tenue { grid-column: 1 / -1; } .corte-datos { grid-template-columns: 1fr auto auto; } .corte-datos .selprod { grid-column: 1 / -1; } }
 /* Alta de botella: producto nuevo al vuelo y captura en serie */
 .selprod-lista li.selprod-nuevo { border-top: 1px solid var(--linea); margin-top: 4px; color: var(--marca); justify-content: flex-start; }
 .ml-rapido { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }

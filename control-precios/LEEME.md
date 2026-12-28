@@ -105,6 +105,15 @@ Un mismo producto en dos renglones se suma. En Cotizaciones el precio pegado se 
 
 Tablas: `cp_ubicaciones`, `cp_traspasos`, `cp_traspaso_items`, `cp_traspaso_unidades` (botellas con código de cada traspaso) y la columna `ubicacion_id` (opcional) en `cp_compras`, `cp_ventas`, `cp_ajustes` y `cp_unidades`.
 
+## Control por peso con el reporte de Wansoft
+
+Control por peso → **Pesar con reporte**, para pesar varias botellas de corrido:
+
+1. En Wansoft saca las ventas por producto de esa barra, **desde el pesaje anterior**. Copia las filas con sus encabezados y pégalas → *Leer reporte*.
+2. Revisa los nombres dudosos: un coctel (escribe cuántos ml lleva), una botella completa (*No contar*) o un nombre a medias. Lo que decidas se recuerda en ese equipo.
+3. Escribe lo que marca la báscula en cada botella. Si hay varias del mismo producto, pésalas todas: los shots se reparten según lo que bajó cada una.
+4. *Guardar pesajes* guarda juntas las que dicen Listo. Si una falla, no se guarda ninguna.
+
 ## Respaldo
 
 Datos y respaldo → **Descargar respaldo (.xlsx)**. Se recomienda una vez por semana.
@@ -144,4 +153,5 @@ Es un sitio estático, no necesita compilar:
 | `js/salida.js` | Arma la salida de Surtir (botellas con código y etiquetas nuevas) |
 | `js/pegado.js` | Interpreta una lista pegada (cantidad, precio, producto) y la empata con el catálogo |
 | `js/ubicaciones.js` | Existencia por ubicación, valor de un traspaso y armado de la carga |
+| `js/wansoft.js` | Lee el reporte de ventas de Wansoft pegado y reparte los shots entre las botellas en barra |
 | `js/vistas/*.js` | Pantallas |

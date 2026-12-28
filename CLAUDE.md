@@ -18,7 +18,7 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 
 ## Probar
 - Servidor: `node .claude/serve.mjs control-precios 5173` (o preview `control-precios`). Modo demo: `?demo` (no guarda).
-- Pruebas: `node control-precios/tests/<archivo>.test.mjs` (barras, bitacora, calc, pegado, peso, respaldo-*, salida, ubicaciones). `importar` y `pdf` requieren un archivo como argumento (Excel v9 / PDF del proveedor).
+- Pruebas: `node control-precios/tests/<archivo>.test.mjs` (barras, bitacora, calc, pegado, peso, respaldo-*, salida, ubicaciones, wansoft). `importar` y `pdf` requieren un archivo como argumento (Excel v9 / PDF del proveedor).
 
 ## Convenciones de la app
 - Fórmulas espejo del Excel (`js/calc.js`). Única desviación aprobada: en `calcPreciosVenta`, un `precio_ref_con_iva` con `fecha_ref` posterior a la última venta manda sobre esa venta.
@@ -40,7 +40,8 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 - Shot por defecto 44 ml (750 ml = 17 shots), editable en Configuración y por botella. Tolerancia 5% del líquido lleno, editable en Configuración.
 - Teórico = real del pesaje anterior (o líquido lleno) − shots vendidos en Wansoft × gramos por shot. Real = báscula − tara. Fuera de tolerancia: Merma (falta) o Sobrante (sobra).
 - NUNCA aceptar el alta de una botella abierta (tara y salubridad): casilla de sello obligatoria, tara mínima 50 g y tara parecida a la de otras botellas del mismo SKU.
-- Pesajes append-only. Los shots de Wansoft hoy se teclean por pesaje (no hay integración con Wansoft).
+- Pesajes append-only. No hay integración con Wansoft: los shots se teclean por pesaje o salen del reporte pegado en Pesar con reporte (`js/wansoft.js`, `js/vistas/peso-corte.js`, pruebas `tests/wansoft.test.mjs`).
+- Pesar con reporte: solo se cuenta solo el nombre que coincide por completo; cocteles y botellas completas los decide la persona (se recuerda en localStorage `cp_wansoft_nombres`). Con varias botellas del mismo SKU hay que pesarlas todas y los shots se reparten según lo que bajó cada una.
 
 ## Pendiente (por decisión del usuario: esperar)
 - Limpiar datos de prueba (`pruebas/limpiar_datos_de_prueba.sql`, o importar el Excel v9 real en Datos y respaldo).
