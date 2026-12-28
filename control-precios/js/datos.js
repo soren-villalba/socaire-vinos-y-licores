@@ -24,6 +24,8 @@ const ORDEN = {
   cp_traspasos: 'id',
   cp_traspaso_items: 'id',
   cp_densidades: 'categoria',
+  cp_wansoft_items: 'clave',
+  cp_wansoft_recetas: 'clave',
 };
 
 // Lee una tabla completa, de 1000 en 1000.
@@ -55,6 +57,7 @@ const NUMS = {
   cp_traspaso_items: ['cantidad', 'cantidad_recibida', 'costo_unit', 'precio_unit'],
   cp_densidades: ['densidad'],
   cp_botellas_peso: ['presentacion_ml', 'densidad', 'peso_lleno_g', 'liquido_g', 'tara_g', 'shot_ml', 'gramos_shot', 'shots'],
+  cp_wansoft_recetas: ['ml'],
   cp_pesajes: ['peso_bruto_g', 'shots_vendidos', 'base_g', 'teorico_g', 'real_g', 'diferencia_g', 'tolerancia_g'],
 };
 function normalizar(tabla, filas) {
@@ -76,9 +79,10 @@ export const GRUPOS = {
   inventario: ['cp_codigos', 'cp_ajustes', 'cp_unidades'],
   traspasos: ['cp_ubicaciones', 'cp_traspasos', 'cp_traspaso_items', 'cp_traspaso_unidades'],
   peso: ['cp_densidades', 'cp_botellas_peso', 'cp_pesajes'],
+  wansoft: ['cp_wansoft_items', 'cp_wansoft_recetas'],
 };
 // Tablas de funciones nuevas: si la base aún no tiene su migración, la app sigue funcionando (quedan en null).
-const OPCIONALES = new Set(['cp_densidades', 'cp_botellas_peso', 'cp_pesajes']);
+const OPCIONALES = new Set(['cp_densidades', 'cp_botellas_peso', 'cp_pesajes', 'cp_wansoft_items', 'cp_wansoft_recetas']);
 async function leerOpcional(t) {
   try { return normalizar(t, await leerTabla(t)); } catch (e) {
     if (OPCIONALES.has(t)) { console.warn(`${t}: falta la migración (${e.message})`); return null; }

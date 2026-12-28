@@ -18,7 +18,7 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 
 ## Probar
 - Servidor: `node .claude/serve.mjs control-precios 5173` (o preview `control-precios`). Modo demo: `?demo` (no guarda).
-- Pruebas: `node control-precios/tests/<archivo>.test.mjs` (barras, bitacora, calc, pegado, peso, respaldo-*, salida, ubicaciones). `importar` y `pdf` requieren un archivo como argumento (Excel v9 / PDF del proveedor).
+- Pruebas: `node control-precios/tests/<archivo>.test.mjs` (barras, bitacora, calc, pegado, peso, respaldo-*, salida, ubicaciones, wansoft). `importar` y `pdf` requieren un archivo como argumento (Excel v9 / PDF del proveedor).
 
 ## Convenciones de la app
 - Fórmulas espejo del Excel (`js/calc.js`). Única desviación aprobada: en `calcPreciosVenta`, un `precio_ref_con_iva` con `fecha_ref` posterior a la última venta manda sobre esa venta.
@@ -40,9 +40,13 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 - Shot por defecto 44 ml (750 ml = 17 shots), editable en Configuración y por botella. Tolerancia 5% del líquido lleno, editable en Configuración.
 - Teórico = real del pesaje anterior (o líquido lleno) − shots vendidos en Wansoft × gramos por shot. Real = báscula − tara. Fuera de tolerancia: Merma (falta) o Sobrante (sobra).
 - NUNCA aceptar el alta de una botella abierta (tara y salubridad): casilla de sello obligatoria, tara mínima 50 g y tara parecida a la de otras botellas del mismo SKU.
-- Pesajes append-only. Los shots de Wansoft hoy se teclean por pesaje (no hay integración con Wansoft).
+- Pesajes append-only. No hay integración con Wansoft: los shots se teclean por pesaje o salen del Excel "Ventas por sucursal" en Pesar con reporte.
+- Reporte, items y recetas de Wansoft: `js/wansoft.js` (pruebas `tests/wansoft.test.mjs`, con datos inventados), pantallas `js/vistas/wansoft.js` (Items de Wansoft, Recetas) y `js/vistas/peso-corte.js`, migración `migraciones/2026-12-28_items_y_recetas_wansoft.sql`. Solo bebidas con licor quedan por decidir; comida, refrescos, cerveza y botellas completas no se cuentan salvo que la persona lo cambie. No se guarda ninguna venta ni importe del reporte.
+- Con varias botellas del mismo SKU hay que pesarlas todas y los shots se reparten según lo que bajó cada una. No se guarda ningún pesaje mientras haya bebidas vendidas sin decidir o sin receta.
+- El repositorio es público: nunca subir reportes reales de Wansoft ni sus datos.
 
 ## Pendiente (por decisión del usuario: esperar)
+- Aplicar `migraciones/2026-12-28_items_y_recetas_wansoft.sql` en la base real (sin ella, Items, Recetas y Pesar con reporte muestran un aviso).
 - Limpiar datos de prueba (`pruebas/limpiar_datos_de_prueba.sql`, o importar el Excel v9 real en Datos y respaldo).
 - Publicar en Netlify (`control-precios/netlify.toml` ya listo; carpeta a publicar: `control-precios`).
 - Probar con pistola/impresora y sesión real los traspasos con botellas (guía: sección 7 de `pruebas/GUIA-pistola-e-impresora.md`).
