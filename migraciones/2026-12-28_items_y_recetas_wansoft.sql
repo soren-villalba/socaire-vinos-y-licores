@@ -47,5 +47,10 @@ begin
   end loop;
   return n;
 end $$;
+-- Desde el 30/10/2026 Supabase ya no da acceso solo a las tablas nuevas: hay que otorgarlo. Qué filas se ven lo sigue decidiendo RLS.
+grant select, insert, update, delete on public.cp_wansoft_items, public.cp_wansoft_recetas to authenticated;
 revoke execute on function public.cp_wansoft_guardar(jsonb) from public, anon;
 grant execute on function public.cp_wansoft_guardar(jsonb) to authenticated;
+
+-- Que la API reconozca las tablas y la función nuevas sin esperar.
+notify pgrst, 'reload schema';

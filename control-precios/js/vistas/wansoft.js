@@ -14,7 +14,7 @@ const guardarItems = (items) => rpc('cp_wansoft_guardar', { p_items: items.map((
 /** Aviso cuando la base aún no tiene las tablas de Wansoft. */
 export const SinWansoft = ({ titulo }) => html`<div><${Cab} titulo=${titulo} />
   <div class="aviso ambar">Falta preparar la base para los items y recetas de Wansoft. Hay que aplicar la actualización
-    <span class="mono">migraciones/2026-12-28_items_y_recetas_wansoft.sql</span> en Supabase; después de eso esta pantalla queda lista.</div></div>`;
+    <span class="mono">migraciones/2026-12-28_items_y_recetas_wansoft.sql</span> en Supabase y recargar esta página. Si ya se aplicó y el aviso sigue, vuelve a ejecutar el archivo completo: también da el permiso de acceso.</div></div>`;
 
 // El reporte abierto se conserva al cambiar de pestaña (no se guarda en la base ni en el equipo).
 let abierto = null;
