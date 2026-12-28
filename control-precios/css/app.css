@@ -516,6 +516,7 @@ td.folio, th.folio { white-space: nowrap; }
 .sel-ub { min-width: 190px; }
 /* Pesar con el reporte de Wansoft */
 .corte-leido { margin-top: 14px; }
+.tarjeta > .campo + .aviso { margin-top: 12px; }
 .corte-grupo { border: 1px solid var(--linea); border-radius: var(--radio); padding: 10px 12px; margin-top: 10px; }
 .corte-grupo .aviso { margin: 8px 0 0; }
 .corte-tit { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
