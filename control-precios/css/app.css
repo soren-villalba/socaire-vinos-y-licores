@@ -536,3 +536,20 @@ td.folio, th.folio { white-space: nowrap; }
 .ml-rapido { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .ml-rapido .btn.mini { min-width: 56px; }
 .ml-rapido .btn.mini.on { background: var(--marca); color: var(--sobre-marca); border-color: var(--marca); }
+
+/* Usuarios y encargado de sucursal */
+.usr-sis { border: 1px solid var(--linea); border-radius: 10px; padding: 10px 14px 6px; margin: 12px 0 14px; min-width: 0; }
+.usr-sis legend { font-weight: 600; padding: 0 6px; }
+.usr-sis .filtro { margin-bottom: 8px; }
+.usr-sis .fbtn:disabled { opacity: .5; cursor: default; }
+.usr-coc { display: flex; justify-content: space-between; align-items: center; gap: 4px 12px; flex-wrap: wrap; }
+.usr-coc .filtro { margin-bottom: 4px; }
+.usr-subs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0 12px; margin: 4px 0 8px; }
+.usr-clave { font-size: 18px; user-select: all; }
+.suc-usuario { flex-wrap: wrap; }
+.suc-usuario small { flex: 1 1 100%; }
+.suc-movil { display: none; }
+@media (max-width: 860px) {
+  .suc-movil { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .suc-movil > span { display: flex; gap: 6px; }
+}

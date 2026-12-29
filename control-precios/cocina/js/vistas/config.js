@@ -1,20 +1,9 @@
 // Administrador: cocina, usuarios, importación del Excel y bitácora.
 import { html, useState, useEffect, Cab, Tabla, Campo, Filtro, intentar, toast, confirmar } from '../../../js/ui.js';
+import { Usuarios } from '../../../js/usuarios.js';
 import { nombreSemana } from '../calc.js';
 import { leerExcelCocina } from '../importar.js';
 import { leerHojas } from './semana.js';
-
-function Usuarios({ db, api, recargar }) {
-  const vacio = { correo: '', nombre: '', rol: 'operador' }, [a, setA] = useState(vacio);
-  const guardar = (e) => { e.preventDefault(); intentar(async () => { await api.guardarAcceso(db.cocina.id, { correo: a.correo.trim().toLowerCase(), nombre: a.nombre.trim() || null, rol: a.rol }); setA(vacio); await recargar(); }, 'Acceso guardado'); };
-  const quitar = async (x) => { if (await confirmar(`${x.correo} ya no podrá entrar a esta cocina.`, { titulo: 'Quitar acceso', ok: 'Quitar', peligro: true })) intentar(async () => { await api.borrarAcceso(db.cocina.id, x.correo); await recargar(); }, 'Acceso quitado'); };
-  return html`<div class="tarjeta"><h3>Usuarios</h3><p class="nota"><b>Operador:</b> anota entradas, merma y el conteo final. No ve ventas, recetas, precios ni cuánto debería quedar. <b>Administrador:</b> ve y configura todo.</p>
-    <form class="form-mov" onSubmit=${guardar}><${Campo} t="Correo"><input type="email" required value=${a.correo} onInput=${(e) => setA({ ...a, correo: e.target.value })} /><//><${Campo} t="Nombre"><input value=${a.nombre} onInput=${(e) => setA({ ...a, nombre: e.target.value })} /><//>
-      <${Campo} t="Tipo"><select value=${a.rol} onChange=${(e) => setA({ ...a, rol: e.target.value })}><option value="operador">Operador</option><option value="admin">Administrador</option></select><//><button class="btn">Dar acceso</button></form>
-    <p class="nota">Su cuenta y contraseña se crean en Supabase, en Authentication → Users → Add user, con el mismo correo.</p>
-    <${Tabla} filas=${db.accesos} clave=${(x) => x.correo} cols=${[{ k: 'correo', t: 'Correo', principal: true }, { k: 'nombre', t: 'Nombre' }, { k: 'rol', t: 'Tipo', f: (v) => (v === 'admin' ? 'Administrador' : 'Operador') },
-      { k: 'x', t: '', sort: false, cls: 'der', f: (_v, x) => html`<button class="x-mini" title="Quitar acceso" aria-label=${`Quitar acceso a ${x.correo}`} onClick=${() => quitar(x)}>×</button>` }]} /></div>`;
-}
 
 function Importar({ db, api, recargar, ir }) {
   const [r, setR] = useState(null), [ocupado, setOcupado] = useState(false), puede = api.demo || !db.semanas.length;
@@ -46,7 +35,7 @@ function Bitacora({ db, api }) {
 export function Config({ db, api, recargar, recargarCocinas, ir }) {
   const [v, setV] = useState('cocina'), [n, setN] = useState(db.cocina.nombre), [nueva, setNueva] = useState('');
   return html`<${Cab} titulo="Configuración" /><${Filtro} valor=${v} onCambio=${setV} opciones=${[{ v: 'cocina', t: 'Cocina' }, { v: 'usuarios', t: 'Usuarios' }, { v: 'importar', t: 'Importar Excel' }, { v: 'bitacora', t: 'Bitácora' }]} />
-    ${v === 'usuarios' ? html`<${Usuarios} ...${{ db, api, recargar }} />` : v === 'importar' ? html`<${Importar} ...${{ db, api, recargar, ir }} />` : v === 'bitacora' ? html`<${Bitacora} ...${{ db, api }} />` : html`<div class="tarjeta">
+    ${v === 'usuarios' ? html`<${Usuarios} api=${api.usuarios} titulo=${false} />` : v === 'importar' ? html`<${Importar} ...${{ db, api, recargar, ir }} />` : v === 'bitacora' ? html`<${Bitacora} ...${{ db, api }} />` : html`<div class="tarjeta">
       <form class="fila-corr" onSubmit=${(e) => { e.preventDefault(); if (!n.trim()) return toast('Escribe el nombre.', 'error'); intentar(async () => { await api.guardarCocina(db.cocina.id, { nombre: n.trim() }); await recargarCocinas(); }, 'Guardado'); }}><${Campo} t="Nombre de la cocina"><input value=${n} onInput=${(e) => setN(e.target.value)} /><//><button class="btn">Guardar</button></form>
       <label class="check"><input type="checkbox" checked=${db.cocina.cocido_existe} onChange=${(e) => { const x = e.target.checked; intentar(async () => { await api.guardarCocina(db.cocina.id, { cocido_existe: x }); await recargarCocinas(); }, 'Guardado'); }} /> Lo cocido y crudo ya preparado cuenta como existencia y pasa a la semana siguiente</label>
       <p class="nota">Si no está marcado, se resta de lo que debería quedar y no pasa a la siguiente semana, como en el Excel. Las semanas cerradas no cambian.</p></div>

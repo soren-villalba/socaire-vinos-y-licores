@@ -113,8 +113,13 @@ export function abrirDemo() {
     guardarPrecio: hacer((_c, insumo_id, desde, costo) => { admin(); vigencia(desde); st.precios = st.precios.filter((p) => p.insumo_id !== insumo_id || p.desde !== desde); st.precios.push({ insumo_id, desde, costo }); anotar(null, 'precio', { despues: { insumo_id, desde, costo } }); }),
     guardarCocina: hacer((_id, c) => { admin(); Object.assign(st.cocina, c); }),
     nuevaCocina: async () => falla('En la práctica hay una sola cocina.'),
-    guardarAcceso: hacer((_c, a) => { admin(); st.accesos = st.accesos.filter((x) => x.correo !== a.correo); st.accesos.push(a); }),
-    borrarAcceso: hacer((_c, correo) => { admin(); st.accesos = st.accesos.filter((x) => x.correo !== correo); if (!st.accesos.some((x) => x.rol === 'admin')) falla('Debe quedar al menos un administrador.'); }),
+    // Usuarios de práctica: solo esta cocina, sin cuentas reales.
+    usuarios: (() => {
+      const lista = () => ({ barra: false, ubicaciones: [], cocinas: [{ id: st.cocina.id, nombre: st.cocina.nombre }], personas: st.accesos.map((a) => ({ correo: a.correo, nombre: a.nombre, yo: a.correo === 'administrador@practica', cuenta: true, otros: false, barra: null, ubicaciones: [], cocinas: [{ id: st.cocina.id, rol: a.rol }] })) });
+      return { lista: async () => lista(), crear: async () => ({ ya_existia: false }), clave: async () => ({}),
+        guardar: hacer((p) => { admin(); const rol = p.cocinas[0].rol; st.accesos = st.accesos.filter((x) => x.correo !== p.correo); if (rol) st.accesos.push({ cocina_id: st.cocina.id, correo: p.correo, rol, nombre: p.nombre }); return lista(); }) };
+    })(),
+    cambiarClave: async () => {},
     importar: hacer((_c, p) => { admin(); const id = () => st.sig++;
       Object.assign(st, { insumos: [], semanas: [], movimientos: [], conteos: [], ventas: [], precios: [], platillos: [], recetas: [], cierres: [] }); st.cocina.cocido_existe = p.cocido_existe;
       const I = new Map(); for (const { costo, ...i } of p.insumos) { const n = { ...i, id: id(), activo: true }; I.set(i.nombre, n.id); st.insumos.push(n); if (costo !== null) st.precios.push({ insumo_id: n.id, desde: p.desde, costo }); }

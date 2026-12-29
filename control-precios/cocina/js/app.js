@@ -5,6 +5,7 @@ import { Semana, Ventas } from './vistas/semana.js';
 import { Recetas, Insumos, EditorReceta } from './vistas/catalogos.js';
 import { Reporte } from './vistas/reporte.js';
 import { Config } from './vistas/config.js';
+import { MiClave } from '../../js/usuarios.js';
 
 const RUTAS = {
   reporte: { t: 'Mayores faltantes', c: 'Reporte', i: 'barras', V: Reporte }, semana: { t: 'Semana', i: 'lista_check', V: Semana },
@@ -36,7 +37,7 @@ function Login({ api }) {
 
 function App({ api }) {
   const [usuario, setUsuario] = useState(undefined), [cocinas, setCocinas] = useState(null), [cid, setCid] = useState(null), [db, setDb] = useState(null), [error, setError] = useState('');
-  const [ruta, setRuta] = useState(rutaActual()), [menu, setMenu] = useState(false), [sid, setSid] = useState(null), [receta, setReceta] = useState(null);
+  const [ruta, setRuta] = useState(rutaActual()), [menu, setMenu] = useState(false), [sid, setSid] = useState(null), [receta, setReceta] = useState(null), [clave, setClave] = useState(false);
 
   useEffect(() => { const h = () => { setRuta(rutaActual()); setMenu(false); setReceta(null); window.scrollTo(0, 0); }; window.addEventListener('hashchange', h); return () => window.removeEventListener('hashchange', h); }, []);
   useEffect(() => { api.sesion().then(setUsuario, (e) => setError(e.message)); return api.alCambiarSesion(setUsuario); }, []);
@@ -66,7 +67,8 @@ function App({ api }) {
   if (error) return html`<div class="cargando"><div>${error}<br /><br /><button class="btn" onClick=${() => location.reload()}>Reintentar</button> <button class="btn sec" onClick=${() => api.salir().then(() => location.reload())}>Salir</button></div></div>`;
   if (usuario === undefined) return html`<${Esqueleto} />`;
   if (!usuario) return html`<${Login} api=${api} />`;
-  if (cocinas && !cocinas.length) return html`<div class="login"><div class="login-caja"><h1>Sin acceso</h1><p>El usuario <b>${usuario.email}</b> no tiene acceso a ninguna cocina. Pide a un administrador que lo agregue.</p><button class="btn sec ancho" onClick=${() => api.salir()}>Salir</button></div></div>`;
+  if (cocinas && !cocinas.length) return html`<div class="login"><div class="login-caja"><h1>Sin acceso</h1><p>El usuario <b>${usuario.email}</b> no tiene acceso a ninguna cocina. Pide a un administrador que lo agregue.</p><p><a href="../">Ir a Barra</a></p><button class="btn sec ancho" onClick=${() => api.salir()}>Salir</button></div></div>`;
+  if (usuario.user_metadata && usuario.user_metadata.cambiar_clave) return html`<${MiClave} correo=${usuario.email} guardar=${api.cambiarClave} onSalir=${() => api.salir()} />`;
   if (!db || !cocina) return html`<${Esqueleto} />`;
 
   const rol = cocina.rol, permitidas = MENU[rol].flatMap(([, x]) => x), r = permitidas.includes(ruta) ? ruta : permitidas[0], R = RUTAS[r];
@@ -80,7 +82,7 @@ function App({ api }) {
       ${cocinas.length > 1 ? html`<label class="campo sel-cocina"><span>Cocina</span><select value=${cid} onChange=${(e) => elegirCocina(Number(e.target.value))}>${cocinas.map((c) => html`<option value=${c.id} selected=${c.id === cid}>${c.nombre}</option>`)}</select></label>` : html`<div class="nom-cocina">${cocina.nombre}</div>`}
       <nav>${MENU[rol].map(([g, xs]) => html`<div class="grupo"><div class="grupo-t">${g}</div>${xs.map((k) => html`<a href=${'#/' + k} class=${k === r ? 'on' : ''} aria-current=${k === r ? 'page' : null}><${Icono} n=${RUTAS[k].i} />${RUTAS[k].t}</a>`)}</div>`)}</nav>
       <${TemaSwitch} />
-      <div class="usuario"><small>${usuario.email}</small>${api.demo ? null : html`<button class="btn mini sec" onClick=${() => api.salir()}><${Icono} n="salir" t=${15} />Salir</button>`}</div>
+      <div class="usuario suc-usuario"><small>${usuario.email}</small>${api.demo ? null : html`<button class="btn mini sec" onClick=${() => setClave(true)}>Mi contraseña</button><button class="btn mini sec" onClick=${() => api.salir()}><${Icono} n="salir" t=${15} />Salir</button>`}</div>
     </aside>
     ${menu ? html`<div class="velo" onClick=${() => setMenu(false)}></div>` : null}
     <main class="contenido" id="contenido" tabIndex="-1">
@@ -90,6 +92,7 @@ function App({ api }) {
     </main>
     <nav class="barra-movil" style=${`grid-template-columns:repeat(${MOVIL[rol].length + 1},1fr)`} aria-label="Accesos rápidos">${MOVIL[rol].map((k) => html`<a href=${'#/' + k} class=${k === r ? 'on' : ''}><${Icono} n=${RUTAS[k].i} t=${21} /><small>${RUTAS[k].c || RUTAS[k].t}</small></a>`)}
       <button class=${menu ? 'on' : ''} onClick=${() => setMenu(!menu)}><${Icono} n="menu" t=${21} /><small>Más</small></button></nav>
+    ${clave ? html`<${MiClave} correo=${usuario.email} guardar=${api.cambiarClave} onListo=${() => setClave(false)} onCerrar=${() => setClave(false)} />` : null}
     <${Toasts} /><${Confirmaciones} /></div>`;
 }
 
