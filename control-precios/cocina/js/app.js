@@ -1,11 +1,14 @@
 // Inventario de cocina: sesión, menú según el tipo de usuario y navegación. Comparte estilos y piezas de interfaz con Barra (../../js/ui.js).
-import { html, render, useState, useEffect, useCallback, useRef, Toasts, Logo, Icono, Confirmaciones, TemaSwitch, toast } from '../../js/ui.js';
+import { html, render, useState, useEffect, useCallback, useRef, Toasts, Icono, Confirmaciones, TemaSwitch, BotonPanel, toast } from '../../js/ui.js';
 import { Movimientos, Captura } from './vistas/captura.js';
 import { Semana, Ventas } from './vistas/semana.js';
 import { Recetas, Insumos, EditorReceta } from './vistas/catalogos.js';
 import { Reporte } from './vistas/reporte.js';
 import { Config } from './vistas/config.js';
 import { MiClave } from '../../js/usuarios.js';
+
+/** Logo Univector: una imagen para fondo claro y otra para oscuro; css/cocina.css muestra la que toca. */
+const LogoCocina = ({ ancho }) => ['logo', 'logo-oscuro'].map((n, i) => html`<img key=${n} class=${i ? 'logo-coc oscuro' : 'logo-coc'} src=${`img/${n}.png`} width=${ancho} height=${Math.round(ancho / 4)} alt="Univector Consultores" />`);
 
 const RUTAS = {
   reporte: { t: 'Mayores faltantes', c: 'Reporte', i: 'barras', V: Reporte }, semana: { t: 'Semana', i: 'lista_check', V: Semana },
@@ -28,7 +31,7 @@ const Esqueleto = () => html`<div role="status" aria-label="Cargando" dangerousl
 function Login({ api }) {
   const [email, setEmail] = useState(''), [pass, setPass] = useState(''), [error, setError] = useState(''), [entrando, setEntrando] = useState(false);
   const entrar = async (e) => { e.preventDefault(); setEntrando(true); setError(''); try { await api.entrar(email.trim(), pass); } catch (x) { setError(x.message); } setEntrando(false); };
-  return html`<div class="login"><form class="login-caja" onSubmit=${entrar}><div class="logo"><${Logo} ancho=${240} /></div>
+  return html`<div class="login"><form class="login-caja" onSubmit=${entrar}><div class="logo"><${LogoCocina} ancho=${240} /></div>
     <h1>Inventario de cocina</h1><p class="sub">Entra con tu correo para continuar</p>
     <label class="campo"><span>Correo</span><input type="email" autocomplete="username" value=${email} onInput=${(e) => setEmail(e.target.value)} required /></label>
     <label class="campo"><span>Contraseña</span><input type="password" autocomplete="current-password" value=${pass} onInput=${(e) => setPass(e.target.value)} required /></label>
@@ -37,7 +40,7 @@ function Login({ api }) {
 
 function App({ api }) {
   const [usuario, setUsuario] = useState(undefined), [cocinas, setCocinas] = useState(null), [cid, setCid] = useState(null), [db, setDb] = useState(null), [error, setError] = useState('');
-  const [ruta, setRuta] = useState(rutaActual()), [menu, setMenu] = useState(false), [sid, setSid] = useState(null), [receta, setReceta] = useState(null), [clave, setClave] = useState(false);
+  const [ruta, setRuta] = useState(rutaActual()), [menu, setMenu] = useState(false), [sid, setSid] = useState(null), [receta, setReceta] = useState(null), [clave, setClave] = useState(false), [barra, setBarra] = useState(false);
 
   useEffect(() => { const h = () => { setRuta(rutaActual()); setMenu(false); setReceta(null); window.scrollTo(0, 0); }; window.addEventListener('hashchange', h); return () => window.removeEventListener('hashchange', h); }, []);
   useEffect(() => { api.sesion().then(setUsuario, (e) => setError(e.message)); return api.alCambiarSesion(setUsuario); }, []);
@@ -47,6 +50,7 @@ function App({ api }) {
   }, []);
   const uid = usuario && usuario.id;
   useEffect(() => { setDb(null); setCocinas(null); setError(''); setSid(null); if (uid) abrir().catch((e) => setError(e.message)); }, [uid]);
+  useEffect(() => { setBarra(false); if (uid) api.enBarra().then(setBarra, () => {}); }, [uid]);
   const cocina = cocinas && cocinas.find((c) => c.id === cid);
   // Si la recarga falla, se queda lo que había en pantalla y se avisa.
   // Si hay varias recargas a la vez solo cuenta la última, y se repite si algo se guardó mientras llegaba: nunca se pinta un dato viejo.
@@ -67,7 +71,7 @@ function App({ api }) {
   if (error) return html`<div class="cargando"><div>${error}<br /><br /><button class="btn" onClick=${() => location.reload()}>Reintentar</button> <button class="btn sec" onClick=${() => api.salir().then(() => location.reload())}>Salir</button></div></div>`;
   if (usuario === undefined) return html`<${Esqueleto} />`;
   if (!usuario) return html`<${Login} api=${api} />`;
-  if (cocinas && !cocinas.length) return html`<div class="login"><div class="login-caja"><h1>Sin acceso</h1><p>El usuario <b>${usuario.email}</b> no tiene acceso a ninguna cocina. Pide a un administrador que lo agregue.</p><p><a href="../">Ir a Barra</a></p><button class="btn sec ancho" onClick=${() => api.salir()}>Salir</button></div></div>`;
+  if (cocinas && !cocinas.length) return html`<div class="login"><div class="login-caja"><h1>Sin acceso</h1><p>El usuario <b>${usuario.email}</b> no tiene acceso a ninguna cocina. Pide a un administrador que lo agregue.</p>${barra ? html`<p><a href="../">Ir a Barra</a></p>` : null}<button class="btn sec ancho" onClick=${() => api.salir()}>Salir</button></div></div>`;
   if (usuario.user_metadata && usuario.user_metadata.cambiar_clave) return html`<${MiClave} correo=${usuario.email} guardar=${api.cambiarClave} onSalir=${() => api.salir()} />`;
   if (!db || !cocina) return html`<${Esqueleto} />`;
 
@@ -77,12 +81,12 @@ function App({ api }) {
   const props = { db, api, rol, semana, elegir: setSid, recargar, parchar, recargarCocinas: () => abrir(cid), ir, abrirReceta: setReceta };
   return html`<div class="app">
     <button class="saltar" onClick=${() => document.getElementById('contenido').focus()}>Saltar al contenido</button>
-    <aside class=${'lateral' + (menu ? ' abierto' : '')} aria-label="Menú">
-      <a class="marca" href=${'#/' + permitidas[0]}><${Logo} ancho=${188} /><small>Inventario de cocina</small></a>
+    <aside class=${'lateral' + (menu ? ' abierto' : '')} aria-label="Menú"><${BotonPanel} />
+      <a class="marca" href=${'#/' + permitidas[0]}><${LogoCocina} ancho=${188} /><small>Inventario de cocina</small></a>
       ${cocinas.length > 1 ? html`<label class="campo sel-cocina"><span>Cocina</span><select value=${cid} onChange=${(e) => elegirCocina(Number(e.target.value))}>${cocinas.map((c) => html`<option value=${c.id} selected=${c.id === cid}>${c.nombre}</option>`)}</select></label>` : html`<div class="nom-cocina">${cocina.nombre}</div>`}
       <nav>${MENU[rol].map(([g, xs]) => html`<div class="grupo"><div class="grupo-t">${g}</div>${xs.map((k) => html`<a href=${'#/' + k} class=${k === r ? 'on' : ''} aria-current=${k === r ? 'page' : null}><${Icono} n=${RUTAS[k].i} />${RUTAS[k].t}</a>`)}</div>`)}</nav>
       <${TemaSwitch} />
-      <div class="usuario suc-usuario"><small>${usuario.email}</small>${api.demo ? null : html`<button class="btn mini sec" onClick=${() => setClave(true)}>Mi contraseña</button><button class="btn mini sec" onClick=${() => api.salir()}><${Icono} n="salir" t=${15} />Salir</button>`}</div>
+      <div class="usuario suc-usuario"><small>${usuario.email}</small>${api.demo ? null : html`${barra ? html`<a class="btn mini sec" href="../">Ir a Barra</a>` : null}<button class="btn mini sec" onClick=${() => setClave(true)}>Mi contraseña</button><button class="btn mini sec" onClick=${() => api.salir()}><${Icono} n="salir" t=${15} />Salir</button>`}</div>
     </aside>
     ${menu ? html`<div class="velo" onClick=${() => setMenu(false)}></div>` : null}
     <main class="contenido" id="contenido" tabIndex="-1">

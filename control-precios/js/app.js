@@ -1,5 +1,5 @@
 // Aplicación: inicio de sesión, carga de datos, menú y navegación.
-import { html, render, useState, useEffect, useMemo, Toasts, toast, Logo, Icono, Confirmaciones, TemaSwitch, Pestanas } from './ui.js';
+import { html, render, useState, useEffect, useMemo, Toasts, toast, Logo, Icono, Confirmaciones, TemaSwitch, BotonPanel, Pestanas } from './ui.js';
 import { sb, cargar, miAcceso, enSucursal, GRUPOS } from './datos.js';
 import { calcularTodo, hoyISO } from './calc.js';
 import { Inicio, Tablero, ComprasDia, PreciosVenta } from './vistas/consulta.js';
@@ -168,10 +168,10 @@ function App() {
   if (!sesion) return html`<${Login} />`;
   const meta = sesion.user.user_metadata || {}, guardarClave = (c) => cambiarClavePropia(sb, c);
   if (acceso && (acceso.dueno || acceso.ubicaciones.length) && meta.cambiar_clave) return html`<${MiClave} correo=${sesion.user.email} guardar=${guardarClave} onSalir=${() => sb.auth.signOut()} />`;
-  if (acceso && !acceso.dueno && acceso.ubicaciones.length) return html`<${Sucursal} sesion=${sesion} ubicaciones=${acceso.ubicaciones} ruta=${ruta} />`;
+  if (acceso && !acceso.dueno && acceso.ubicaciones.length) return html`<${Sucursal} sesion=${sesion} ubicaciones=${acceso.ubicaciones} cocina=${acceso.cocina} ruta=${ruta} />`;
   if (acceso && !acceso.dueno) return html`<div class="login"><div class="login-caja">
     <h1>Sin acceso</h1><p>El usuario <b>${sesion.user.email}</b> no tiene acceso a Barra. Pide a un administrador que lo agregue.</p>
-    <p><a href="cocina/">Ir a Inventario de cocina</a></p>
+    ${acceso.cocina === false ? null : html`<p><a href="cocina/">Ir a Inventario de cocina</a></p>`}
     <button class="btn sec ancho" onClick=${() => sb.auth.signOut()}>Salir</button></div></div>`;
   if (error) return html`<div class="cargando">No se pudieron leer los datos: ${error}<br /><button class="btn" onClick=${() => location.reload()}>Reintentar</button></div>`;
   if (!db || !calc) return html`<div class="cargando">Cargando datos…</div>`;
@@ -183,7 +183,7 @@ function App() {
   const props = { db, calc, cfg: db.config, recargar, ir, periodo, setPeriodo, sub, accion, hacer, limpiarAccion: () => setAccion(null) };
   return html`<div class="app">
     <button class="saltar" onClick=${() => document.getElementById('contenido').focus()}>Saltar al contenido</button>
-    <aside class=${'lateral' + (menu ? ' abierto' : '')} aria-label="Menú">
+    <aside class=${'lateral' + (menu ? ' abierto' : '')} aria-label="Menú"><${BotonPanel} />
       <a class="marca" href="#/inicio"><${Logo} ancho=${188} /><small>Control de precios</small></a>
       <nav>${MENU.map(({ g, items }) => html`<div class="grupo"><div class="grupo-t">${g}</div>
         ${items.map(itemMenu).map((x) => html`<a href=${'#/' + x.href} class=${x.r === enMenu ? 'on' : ''}><${Icono} n=${x.i} />${x.t}</a>`)}</div>`)}</nav>

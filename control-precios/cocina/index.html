@@ -3,16 +3,18 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#662d91" />
+  <meta name="theme-color" content="#9a4a1c" />
   <script>
     // Mismo tema que Barra (claro / oscuro) en este equipo.
     try { var t = localStorage.getItem('cp_tema'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+    // Panel izquierdo oculto o visible, según lo dejó la persona en este equipo.
+    try { if (localStorage.getItem('cp_panel') === 'oculto') document.documentElement.dataset.panel = 'oculto'; } catch (e) {}
     // Sin la diagonal final, las rutas relativas buscarían en la carpeta de Barra.
     if (/\/cocina$/.test(location.pathname)) location.replace(location.pathname + '/' + location.search + location.hash);
   </script>
   <meta name="robots" content="noindex" />
   <title>Inventario de cocina · Grupo 10 Roduc</title>
-  <link rel="icon" type="image/svg+xml" href="../img/icono.svg" />
+  <link rel="icon" type="image/png" href="img/icono.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://pggmxujnqazylkmankar.supabase.co" crossorigin />

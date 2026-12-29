@@ -328,6 +328,19 @@ export function TemaSwitch() {
   </button>`;
 }
 
+/** Oculta o muestra el panel izquierdo (solo en pantallas anchas; en celular manda la barra de abajo). Se recuerda en este equipo. */
+export function BotonPanel() {
+  const [oculto, setOculto] = useState(document.documentElement.dataset.panel === 'oculto');
+  const cambiar = () => {
+    const n = !oculto;
+    if (n) document.documentElement.dataset.panel = 'oculto'; else delete document.documentElement.dataset.panel;
+    try { localStorage.setItem('cp_panel', n ? 'oculto' : 'visible'); } catch {}
+    setOculto(n);
+  };
+  const t = oculto ? 'Mostrar panel' : 'Ocultar panel';
+  return html`<button type="button" class="boton-panel" aria-expanded=${!oculto} aria-label=${t} title=${t} onClick=${cambiar}><${Icono} n="panel" t=${18} /></button>`;
+}
+
 // ---------- Identidad: logo e íconos ----------
 const BOTELLA = 'M-8-80H8v8H6v22c0 8 14 12 14 27v95q0 8-8 8h-24q-8 0-8-8v-95c0-15 14-19 14-27v-22h-2z';
 
@@ -362,6 +375,7 @@ const ICONOS = {
   ajustes: '<path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/>',
   datos: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>',
   usuarios: '<circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M16 4.3a4 4 0 0 1 0 7.4M22 21v-1a6 6 0 0 0-4-5.7"/>',
+  panel: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   luna: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',

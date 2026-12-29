@@ -7,7 +7,7 @@ import { TOLERANCIA } from '../peso.js';
 import { unirItems, faltaEn, consumosDe, armarGrupos } from '../wansoft.js';
 import { buscarCodigo } from './inventario.js';
 import { CampoUbicacion, useUbicacion } from './ubicacion-ui.js';
-import { hayVariasUbicaciones, ubicacionPrincipal, ubDeBotella } from '../ubicaciones.js';
+import { hayVariasUbicaciones, ubicacionPrincipal, ubDeBotella, capturasDe } from '../ubicaciones.js';
 import { n1, shotCfg, periodo, useReporte, useSugeridor, SubirReporte, EditorItem, SinWansoft } from './wansoft.js';
 
 const diaSiguiente = (iso) => new Date(Date.parse(iso) + 864e5).toISOString().slice(0, 10);
@@ -20,7 +20,10 @@ const ESTADO = {
 function PesoCorte_({ db, cfg, recargar, ir }) {
   const [reporte, setReporte] = useReporte();
   const [editar, setEditar] = useState(null);
-  const [pesos, setPesos] = useState({});
+  const [escritos, setPesos] = useState({});
+  const capturas = useMemo(() => capturasDe(db, 'peso'), [db.capturas]); // lo que ya pesó el operador
+  const pesos = useMemo(() => ({ ...Object.fromEntries([...capturas].map(([id, c]) => [id, Number(c.valor)])), ...escritos }), [capturas, escritos]);
+  const captura = (f) => { const c = capturas.get(String(f.botella.id)); return c && Number(c.valor) === f.peso ? c : null; };
   const [guardadas, setGuardadas] = useState([]); // botellas ya guardadas con este reporte: no se vuelven a contar
   const [folio, setFolio] = useState(folioDe(reporte));
   const [fecha, setFecha] = useState(hoyISO());
@@ -68,7 +71,7 @@ function PesoCorte_({ db, cfg, recargar, ir }) {
   const guardar = async () => {
     setGuardando(true);
     const filas = listos.flatMap((x) => x.filas.map((f) => ({
-      botella_id: f.botella.id, fecha, peso_bruto_g: f.peso, shots_vendidos: f.shots, folio_wansoft: folio.trim() || null,
+      botella_id: f.botella.id, fecha: captura(f) ? diaLocal(captura(f).actualizado) : fecha, peso_bruto_g: f.peso, shots_vendidos: f.shots, folio_wansoft: folio.trim() || null,
       nota: x.filas.length > 1 ? `Reporte de Wansoft: ${n1(x.shots)} shots repartidos entre ${x.filas.length} botellas` : 'Reporte de Wansoft',
     })));
     // Una sola inserción: si la base rechaza una botella, no se guarda ninguna.
@@ -117,7 +120,7 @@ function PesoCorte_({ db, cfg, recargar, ir }) {
         <div class="corte-tit"><b>${x.producto}</b>${reporte ? html`<span class="tenue">${x.ml ? `${n1(x.shots)} shots en el reporte` : 'Sin ventas en el reporte'}</span>` : null}
           ${reporte ? html`<span class=${'badge ' + ESTADO[x.estado][0]}>${ESTADO[x.estado][1]}</span>` : null}</div>
         ${x.filas.map((f) => html`<div class="corte-bot" id=${'peso-b' + f.botella.id} key=${f.botella.id}>
-          <span class="tenue">#${f.botella.id} · ${db.pesajes.some((p) => p.botella_id === f.botella.id) ? 'último pesaje' : 'alta'} ${fmt.fecha(ultimaFecha(db, f.botella))} · tenía ${n1(f.base / f.botella.gramos_shot)} shots</span>
+          <span class="tenue">#${f.botella.id} · ${db.pesajes.some((p) => p.botella_id === f.botella.id) ? 'último pesaje' : 'alta'} ${fmt.fecha(ultimaFecha(db, f.botella))} · tenía ${n1(f.base / f.botella.gramos_shot)} shots${captura(f) ? html`<br />Pesó ${captura(f).correo}, ${fmt.fecha(diaLocal(captura(f).actualizado))}` : null}</span>
           <${Campo} t="Peso en báscula (g)"><${NumInput} value=${f.peso} onInput=${(v) => setPesos((p) => ({ ...p, [f.botella.id]: v }))} /><//>
           <span class="corte-res">${reporte && f.r && f.r.resultado ? html`<${Badge} v=${f.r.resultado} /> <small class=${f.r.diferencia_g < 0 ? 'neg' : f.r.diferencia_g > 0 ? 'pos' : ''}>${f.r.diferencia_g > 0 ? '+' : ''}${n1(f.r.shots_diferencia)} shots</small>` : null}</span>
         </div>`)}
@@ -131,6 +134,7 @@ function PesoCorte_({ db, cfg, recargar, ir }) {
   </div>`;
 }
 
+const diaLocal = (t) => new Date(t).toLocaleDateString('sv-SE');
 const lista = (xs) => xs.map((x) => `${x.b.producto || x.b.sku} #${x.b.id} (${fmt.fecha(x.u)})`).join(', ');
 const ultimaFecha = (db, b) => {
   const ps = db.pesajes.filter((p) => p.botella_id === b.id);

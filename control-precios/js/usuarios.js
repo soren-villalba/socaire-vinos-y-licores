@@ -55,20 +55,25 @@ export function MiClave({ correo, guardar, onListo, onCerrar, onSalir }) {
     : html`<div class="login"><div class="login-caja"><h1>Elige tu contraseña</h1><p class="sub">Entraste con una temporal. Cámbiala por una que solo tú sepas.</p>${forma}</div></div>`;
 }
 
-const VACIA = { correo: '', nombre: '', barra: null, ubicaciones: [], cocinas: [] };
+const VACIA = { correo: '', nombre: '', general: false, barra: [], cocinas: [] };
 const ROL = { admin: 'Administrador', operador: 'Operador' };
+
+const Interruptor = ({ v, onCambio, t, chico }) => html`<button type="button" class=${'tema-switch usr-switch' + (chico ? ' chico' : '')} role="switch" aria-checked=${v} aria-label=${chico ? t : null} title=${chico ? t : null}
+  onClick=${(e) => { e.stopPropagation(); onCambio(!v); }}>${chico ? null : html`<span>${t}</span>`}<span class="pista" aria-hidden="true"><span class="perilla"></span></span></button>`;
 
 function Editor({ d, x, api, onCerrar, onGuardado, onEntrega, onClave, onQuitar }) {
   const nueva = !x;
-  const [p, setP] = useState(() => ({ ...VACIA, ...x, ubicaciones: x ? x.ubicaciones : d.ubicaciones.length === 1 ? [d.ubicaciones[0].id] : [], cocinas: d.cocinas.map((c) => ({ id: c.id, rol: ((x && x.cocinas.find((y) => y.id === c.id)) || {}).rol || null })) }));
+  // En los dos sistemas: una fila por sucursal, con "No entra", Operador o Administrador.
+  const filas = (lugares, tengo) => lugares.map((u) => ({ id: u.id, rol: (tengo.find((y) => y.id === u.id) || {}).rol || null }));
+  const [p, setP] = useState(() => ({ ...VACIA, ...x, activo: !x || !x.barra.length || x.barra.some((y) => y.activo), barra: filas(d.ubicaciones, x ? x.barra : []), cocinas: filas(d.cocinas, x ? x.cocinas : []) }));
   const [creada, setCreada] = useState(null), [ocupado, setOcupado] = useState(false);
   const correo = p.correo.trim().toLowerCase();
-  const rolCocina = (id, rol) => setP({ ...p, cocinas: p.cocinas.map((c) => (c.id === id ? { id, rol } : c)) });
+  const poner = (k, id, rol) => setP({ ...p, [k]: p[k].map((c) => (c.id === id ? { id, rol } : c)) });
+  const enBarra = p.barra.some((c) => c.rol);
   const guardar = async (e) => {
     e.preventDefault();
     if (nueva && d.personas.some((y) => y.correo === correo)) return toast('Esa persona ya está en la lista. Ábrela para cambiarla.', 'error');
-    if (p.barra === 'sucursal' && !p.ubicaciones.length) return toast('Elige al menos una sucursal de Barra.', 'error');
-    if (nueva && !p.barra && !p.cocinas.some((c) => c.rol)) return toast('Elige a qué puede entrar.', 'error');
+    if (nueva && !p.general && !enBarra && !p.cocinas.some((c) => c.rol)) return toast('Elige a qué puede entrar.', 'error');
     setOcupado(true);
     await intentar(async () => {
       let clave = creada && creada.correo === correo ? creada.clave : null, existia = false;
@@ -76,23 +81,24 @@ function Editor({ d, x, api, onCerrar, onGuardado, onEntrega, onClave, onQuitar 
         const c = claveTemporal(), r = await api.crear(correo, c, p.nombre.trim());
         if (r.ya_existia) existia = true; else { clave = c; setCreada({ correo, clave: c }); } // si algo falla después, no se pierde
       }
-      const nuevo = await api.guardar({ correo, nombre: p.nombre, cocinas: p.cocinas, ...(d.barra ? { barra: p.barra, ubicaciones: p.barra === 'sucursal' ? p.ubicaciones : [] } : {}) });
+      const nuevo = await api.guardar({ correo, nombre: p.nombre, cocinas: p.cocinas, ...(d.general ? { general: p.general } : {}), barra: p.barra.map((c) => ({ ...c, activo: p.activo })) });
       onGuardado(nuevo);
       if (clave) onEntrega({ correo, clave }); else toast(existia ? 'Acceso guardado. Ya tenía cuenta: entra con su contraseña de siempre.' : 'Cambios guardados');
     });
     setOcupado(false);
   };
   const boton = (on, t, f, off) => html`<button type="button" class=${'fbtn' + (on ? ' on' : '')} aria-pressed=${on} disabled=${off} onClick=${f}>${t}</button>`;
+  const lugares = (k, xs, yo) => xs.map((c) => { const r = p[k].find((y) => y.id === c.id).rol;
+    return html`<div class="usr-coc"><span>${c.nombre}</span><div class="filtro">${[[null, 'No entra'], ['operador', 'Operador'], ['admin', 'Administrador']].map(([v, t]) => boton(r === v, t, () => poner(k, c.id, v), yo && r === 'admin' && v !== 'admin'))}</div></div>`; });
   return html`<${Modal} titulo=${nueva ? 'Nueva persona' : x.nombre || x.correo} onCerrar=${onCerrar} ancho="560px"><form class="usr-forma" onSubmit=${guardar}>
     <div class="rejilla2"><${Campo} t="Nombre"><input value=${p.nombre || ''} required onInput=${(e) => setP({ ...p, nombre: e.target.value })} /><//>
       <${Campo} t="Correo"><input type="email" value=${p.correo} required disabled=${!nueva} onInput=${(e) => setP({ ...p, correo: e.target.value })} /><//></div>
-    ${d.barra ? html`<fieldset class="usr-sis"><legend>Barra</legend>
-      <div class="filtro">${[[null, 'No entra'], ['sucursal', 'Encargado de sucursal'], ['dueno', 'Administrador']].map(([v, t]) => boton(p.barra === v, t, () => setP({ ...p, barra: v }), p.yo && v !== 'dueno'))}</div>
-      ${p.barra === 'sucursal' ? html`<div class="usr-subs">${d.ubicaciones.map((u) => html`<label class="check"><input type="checkbox" checked=${p.ubicaciones.includes(u.id)} onChange=${(e) => setP({ ...p, ubicaciones: e.target.checked ? [...p.ubicaciones, u.id] : p.ubicaciones.filter((i) => i !== u.id) })} /> ${u.nombre}</label>`)}</div>
-        <p class="nota">Pesa botellas, cuenta y recibe traspasos de su sucursal. No ve costos, precios, clientes ni otras sucursales.</p>`
-      : p.barra === 'dueno' ? html`<p class="nota">Ve y cambia todo, en todas las sucursales.</p>` : null}</fieldset>` : null}
-    ${d.cocinas.length ? html`<fieldset class="usr-sis"><legend>Cocina</legend>${d.cocinas.map((c) => { const r = p.cocinas.find((y) => y.id === c.id).rol;
-      return html`<div class="usr-coc"><span>${c.nombre}</span><div class="filtro">${[[null, 'No entra'], ['operador', 'Operador'], ['admin', 'Administrador']].map(([v, t]) => boton(r === v, t, () => rolCocina(c.id, v), p.yo && r === 'admin' && v !== 'admin'))}</div></div>`; })}
+    ${d.general || d.ubicaciones.length ? html`<fieldset class="usr-sis"><legend>Barra</legend>
+      ${d.general ? html`<label class="check"><input type="checkbox" checked=${p.general} disabled=${p.yo} onChange=${(e) => setP({ ...p, general: e.target.checked })} /> <span>Administrador general: ve y cambia todo, en todas las sucursales, con costos y precios.</span></label>` : null}
+      ${p.general ? null : html`${lugares('barra', d.ubicaciones, p.yo)}
+        ${enBarra && !p.yo ? html`<${Interruptor} v=${p.activo} onCambio=${(v) => setP({ ...p, activo: v })} t="Puede entrar a Barra" />` : null}
+        <p class="nota">El operador solo pesa, cuenta y recibe: no ve existencias, mermas ni cuánto debería haber. El administrador ve eso y da de alta a su gente.</p>`}</fieldset>` : null}
+    ${d.cocinas.length ? html`<fieldset class="usr-sis"><legend>Cocina</legend>${lugares('cocinas', d.cocinas, p.yo)}
       <p class="nota">El operador solo captura: no ve ventas, recetas, precios ni cuánto debería quedar.</p></fieldset>` : null}
     <div class="barra-accion"><button class="btn" disabled=${ocupado}>${ocupado ? 'Guardando…' : nueva ? 'Dar de alta' : 'Guardar'}</button><button type="button" class="btn sec" onClick=${onCerrar}>Cancelar</button>
       ${x && !x.yo ? html`${x.cuenta && !x.otros ? html`<button type="button" class="btn sec" onClick=${onClave}>Contraseña nueva</button>` : null}<button type="button" class="btn peligro" onClick=${onQuitar}>Quitar acceso</button>` : null}</div>
@@ -110,24 +116,27 @@ function Entrega({ x, onCerrar }) {
 
 export function Usuarios({ api, titulo = true }) {
   const [d, setD] = useState(null), [falta, setFalta] = useState(''), [editar, setEditar] = useState(null), [entrega, setEntrega] = useState(null);
-  useEffect(() => { api.lista().then(setD, (e) => setFalta(e.message)); }, []);
+  useEffect(() => { api.lista().then((r) => (r.general === undefined ? setFalta('FALTA_BASE') : setD(r)), (e) => setFalta(e.message)); }, []);
   const cab = titulo ? html`<${Cab} titulo="Usuarios" sub="Quién entra a Barra y a Cocina, y qué puede ver.">${d ? html`<button class="btn" onClick=${() => setEditar({})}>Nueva persona</button>` : null}<//>`
     : d ? html`<div class="barra-accion usr-alta"><button class="btn" onClick=${() => setEditar({})}>Nueva persona</button></div>` : null;
-  if (falta) return html`<div>${cab}<div class="aviso ambar">${falta === 'FALTA_BASE' ? html`Falta preparar la base para esta pantalla. Hay que aplicar la actualización <span class="mono">migraciones/2026-12-29_usuarios.sql</span> en Supabase y recargar.` : falta}</div></div>`;
+  if (falta) return html`<div>${cab}<div class="aviso ambar">${falta === 'FALTA_BASE' ? html`Falta preparar la base para esta pantalla. Hay que ejecutar en Supabase <span class="mono">migraciones/2026-12-29_usuarios.sql</span> y luego <span class="mono">2026-12-29_usuarios_barra_roles.sql</span>, y recargar.` : falta}</div></div>`;
   if (!d) return html`<div>${cab}<div class="vacio">Cargando…</div></div>`;
   const nom = (xs, id) => (xs.find((y) => y.id === id) || {}).nombre;
-  const enBarra = (x) => (x.barra === 'dueno' ? 'Administrador' : x.barra === 'sucursal' ? x.ubicaciones.map((i) => nom(d.ubicaciones, i)).filter(Boolean).join(', ') : '');
-  const enCocina = (x) => x.cocinas.map((c) => `${nom(d.cocinas, c.id)}: ${ROL[c.rol].toLowerCase()}`).join(', ');
+  const lista = (xs, ys) => ys.map((c) => (nom(xs, c.id) ? `${nom(xs, c.id)}: ${ROL[c.rol].toLowerCase()}` : null)).filter(Boolean).join(', ');
+  const enBarra = (x) => (x.general ? 'Administrador general' : lista(d.ubicaciones, x.barra)), activo = (x) => x.barra.some((c) => c.activo);
+  const enCocina = (x) => lista(d.cocinas, x.cocinas);
+  const hayBarra = d.general || d.ubicaciones.length > 0;
+  const activar = (x, v) => intentar(async () => setD(await api.guardar({ correo: x.correo, barra: x.barra.map((c) => ({ ...c, activo: v })) })), v ? 'Ya puede entrar a Barra' : 'Ya no puede entrar a Barra');
   const clave = async (x) => {
     if (!(await confirmar(`${x.nombre || x.correo} ya no podrá usar su contraseña actual. Te doy una temporal para que se la pases.`, { titulo: 'Contraseña nueva', ok: 'Crear contraseña' }))) return;
     await intentar(async () => { const c = claveTemporal(); await api.clave(x.correo, c); setEditar(null); setEntrega({ correo: x.correo, clave: c }); });
   };
   const quitar = async (x) => {
-    if (!(await confirmar(`${x.nombre || x.correo} ya no podrá entrar a ${[d.barra && x.barra && 'Barra', x.cocinas.length && 'Cocina'].filter(Boolean).join(' ni a ')}. Lo que capturó se conserva.`, { titulo: 'Quitar acceso', ok: 'Quitar', peligro: true }))) return;
-    await intentar(async () => { setD(await api.guardar({ correo: x.correo, nombre: x.nombre, ...(d.barra ? { barra: null, ubicaciones: [] } : {}), cocinas: x.cocinas.map((c) => ({ id: c.id, rol: null })) })); setEditar(null); }, 'Acceso quitado');
+    if (!(await confirmar(`${x.nombre || x.correo} ya no podrá entrar a ${[(x.general || x.barra.length > 0) && 'Barra', x.cocinas.length > 0 && 'Cocina'].filter(Boolean).join(' ni a ')}. Lo que capturó se conserva.`, { titulo: 'Quitar acceso', ok: 'Quitar', peligro: true }))) return;
+    await intentar(async () => { setD(await api.guardar({ correo: x.correo, nombre: x.nombre, ...(d.general ? { general: false } : {}), barra: x.barra.map((c) => ({ id: c.id, rol: null })), cocinas: x.cocinas.map((c) => ({ id: c.id, rol: null })) })); setEditar(null); }, 'Acceso quitado');
   };
   const cols = [{ k: 'nombre', t: 'Persona', principal: true, v: (x) => x.nombre || x.correo, f: (v, x) => html`${v}${x.yo ? html` <small class="tenue">(tú)</small>` : null}` }, { k: 'correo', t: 'Correo' },
-    ...(d.barra ? [{ k: 'barra', t: 'Barra', v: enBarra }] : []), { k: 'cocinas', t: 'Cocina', v: enCocina },
+    ...(hayBarra ? [{ k: 'barra', t: 'Barra', v: enBarra, f: (v, x) => (!x.general && x.barra.length && !x.yo ? html`<span class="usr-barra"><${Interruptor} chico v=${activo(x)} onCambio=${(n) => activar(x, n)} t=${`${activo(x) ? 'Desactivar' : 'Activar'} Barra para ${x.nombre || x.correo}`} /><span class=${activo(x) ? '' : 'tenue'}>${v}${activo(x) ? '' : ' (desactivado)'}</span></span>` : v) }] : []), ...(d.cocinas.length ? [{ k: 'cocinas', t: 'Cocina', v: enCocina }] : []),
     { k: 'cuenta', t: 'Cuenta', f: (v) => (v ? 'Lista' : html`<span class="badge ambar">Sin crear</span>`) }];
   return html`<div>${cab}<${Tabla} cols=${cols} filas=${d.personas} clave=${(x) => x.correo} onFila=${setEditar} />
     ${editar ? html`<${Editor} key=${editar.correo || 'nueva'} d=${d} x=${editar.correo ? editar : null} api=${api} onCerrar=${() => setEditar(null)} onGuardado=${(n) => { setD(n); setEditar(null); }} onEntrega=${setEntrega} onClave=${() => clave(editar)} onQuitar=${() => quitar(editar)} />` : null}

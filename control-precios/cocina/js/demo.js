@@ -115,11 +115,12 @@ export function abrirDemo() {
     nuevaCocina: async () => falla('En la práctica hay una sola cocina.'),
     // Usuarios de práctica: solo esta cocina, sin cuentas reales.
     usuarios: (() => {
-      const lista = () => ({ barra: false, ubicaciones: [], cocinas: [{ id: st.cocina.id, nombre: st.cocina.nombre }], personas: st.accesos.map((a) => ({ correo: a.correo, nombre: a.nombre, yo: a.correo === 'administrador@practica', cuenta: true, otros: false, barra: null, ubicaciones: [], cocinas: [{ id: st.cocina.id, rol: a.rol }] })) });
+      const lista = () => ({ general: false, ubicaciones: [], cocinas: [{ id: st.cocina.id, nombre: st.cocina.nombre }], personas: st.accesos.map((a) => ({ correo: a.correo, nombre: a.nombre, yo: a.correo === 'administrador@practica', cuenta: true, otros: false, general: false, barra: [], cocinas: [{ id: st.cocina.id, rol: a.rol }] })) });
       return { lista: async () => lista(), crear: async () => ({ ya_existia: false }), clave: async () => ({}),
         guardar: hacer((p) => { admin(); const rol = p.cocinas[0].rol; st.accesos = st.accesos.filter((x) => x.correo !== p.correo); if (rol) st.accesos.push({ cocina_id: st.cocina.id, correo: p.correo, rol, nombre: p.nombre }); return lista(); }) };
     })(),
     cambiarClave: async () => {},
+    enBarra: async () => false,
     importar: hacer((_c, p) => { admin(); const id = () => st.sig++;
       Object.assign(st, { insumos: [], semanas: [], movimientos: [], conteos: [], ventas: [], precios: [], platillos: [], recetas: [], cierres: [] }); st.cocina.cocido_existe = p.cocido_existe;
       const I = new Map(); for (const { costo, ...i } of p.insumos) { const n = { ...i, id: id(), activo: true }; I.set(i.nombre, n.id); st.insumos.push(n); if (costo !== null) st.precios.push({ insumo_id: n.id, desde: p.desde, costo }); }

@@ -5,7 +5,7 @@ import { insertar, borrar, sb, rpc } from '../datos.js';
 import { hoyISO } from '../calc.js';
 import { codigoLegible } from '../barras.js';
 import { movimientosConteo, historialDe, detalleMov, TIPOS_MOV } from '../bitacora.js';
-import { hayVariasUbicaciones, existenciaEn, ubicacionPrincipal, ubDeBotella } from '../ubicaciones.js';
+import { hayVariasUbicaciones, existenciaEn, ubicacionPrincipal, ubDeBotella, capturasDe } from '../ubicaciones.js';
 import { etiquetadasEnAlmacen } from '../salida.js';
 import { CampoUbicacion, useUbicacion, ubParaGuardar, nombreUbicacion } from './ubicacion-ui.js';
 import { BotonPegar } from './pegar.js';
@@ -309,6 +309,9 @@ export function InvConteo({ db, calc, recargar }) {
     guardar(act);
     toast(`Se sumaron ${rows.length} productos al conteo. Revisa las diferencias antes de aplicar.`);
   };
+  // Lo que ya contó el operador de esa sucursal, para revisarlo y aplicarlo aquí.
+  const capturas = capturasDe(db, 'conteo', ub);
+  const traer = () => { guardar({ ...contRef.current, ...Object.fromEntries([...capturas].map(([sku, c]) => [sku, Number(c.valor)])) }); toast('Revisa las diferencias antes de aplicar.'); };
   const q = norm(buscar);
   const filasV = q ? filas.filter((f) => norm(f.sku + ' ' + f.producto).includes(q)) : filas;
 
@@ -319,11 +322,12 @@ export function InvConteo({ db, calc, recargar }) {
     if (!movs.length) return;
     try { await insertar('cp_unidad_movs', movs); } catch (e) { toast(`No se pudo anotar el conteo en la bitácora de las botellas: ${e.message}`, 'error'); }
   };
+  const quitarCapturas = async () => { const claves = [...capturas.keys()].filter((s) => cont[s] !== undefined); if (claves.length) await intentar(() => borrar('cp_capturas', { ubicacion_id: ub, tipo: 'conteo', clave: claves })); };
   const aplicar = async () => {
     const ajustes = filas.filter((f) => f.dif !== 0).map((f) => ({ sku: f.sku, cantidad: f.dif }));
     if (ceroResto) for (const p of sinContar) ajustes.push({ sku: p.sku, cantidad: -sistema(p.sku) });
     const lote = 'CONTEO ' + new Date().toISOString().slice(0, 16).replace('T', ' ');
-    if (!ajustes.length) { await anotarBotellas(lote); toast('El conteo coincide con el sistema: no hay nada que ajustar.'); reiniciar(); return; }
+    if (!ajustes.length) { await anotarBotellas(lote); await quitarCapturas(); toast('El conteo coincide con el sistema: no hay nada que ajustar.'); reiniciar(); return; }
     const sobra = ajustes.filter((a) => a.cantidad > 0).length, falta = ajustes.length - sobra;
     if (!(await confirmar(`Se ajustarán ${ajustes.length} productos (${sobra} con más botellas de las que decía el sistema, ${falta} con menos). Cambia la existencia de la app; se puede deshacer en Movimientos.`, { titulo: 'Aplicar conteo', ok: 'Aplicar ajustes' }))) return;
     const hoy = hoyISO();
@@ -331,7 +335,8 @@ export function InvConteo({ db, calc, recargar }) {
     const ok = await intentar(() => insertar('cp_ajustes', ajustes.map((a) => ({ fecha: hoy, sku: a.sku, cantidad: a.cantidad, tipo: 'conteo', motivo: varias ? `Conteo físico · ${nombreUbicacion(db, ub)}` : 'Conteo físico', lote, ubicacion_id: ubParaGuardar(db, ub) }))), `Conteo aplicado: ${ajustes.length} ajustes`);
     if (ok) await anotarBotellas(lote);
     setAplicando(false);
-    if (ok) { reiniciar(); await recargar(['inventario']); }
+    if (ok) await quitarCapturas();
+    if (ok) { reiniciar(); await recargar(['inventario', 'peso']); }
   };
   const vaciar = async () => { if (await confirmar('¿Borrar el conteo en curso? Aún no se ha aplicado a la existencia.', { ok: 'Borrar conteo', peligro: true })) reiniciar(); };
 
@@ -350,6 +355,7 @@ export function InvConteo({ db, calc, recargar }) {
       <button class="btn sec" disabled=${!filas.length} onClick=${vaciar}>Borrar conteo</button>
     <//>
     ${varias ? html`<div class="filtros-linea"><${CampoUbicacion} db=${db} value=${ub} onChange=${cambiarUb} t="Ubicación que estás contando" ayuda="El sistema se compara contra lo que hay en esta ubicación." /></div>` : null}
+    ${capturas.size && [...capturas].some(([s, c]) => cont[s] !== Number(c.valor)) ? html`<div class="aviso">El operador contó ${capturas.size} ${capturas.size === 1 ? 'producto' : 'productos'} aquí. <button class="enlace" onClick=${traer}>Traer ese conteo</button></div>` : null}
     <${CampoEscaneo} onCodigo=${leer} />
     ${ultimo && ultimo.repetida ? html`<div class="aviso ambar">Esa botella (<span class="mono">${ultimo.serie}</span>) ya la habías escaneado: <b>no se cuenta otra vez</b>.</div>` : null}
     ${ultimo && ultimo.rara ? html`<div class="aviso rojo"><b>${ultimo.p.producto}</b> · esta botella figura como <b>${dondeFigura(ultimo.rara)}</b>${ultimo.rara.estado === 'vendida' ? ` (a ${ultimo.rara.cliente_folio || '—'}, ${fmt.fecha(ultimo.rara.fecha_venta)})` : ''} y no se cuenta${ultimo.rara.estado === 'en_almacen' ? ' aquí. Si en realidad está en esta ubicación, falta registrar el traspaso que la trajo' : ''}. Revísala.</div>` : null}
