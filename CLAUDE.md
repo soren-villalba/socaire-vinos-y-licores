@@ -19,7 +19,7 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 
 ## Probar
 - Servidor: `node .claude/serve.mjs control-precios 5173` (o preview `control-precios`). Modo demo: `?demo` (no guarda).
-- Pruebas: `node control-precios/tests/<archivo>.test.mjs` (barras, bitacora, calc, cocina-calc, cocina-ventas, cocina-importar, pegado, peso, respaldo-*, salida, ubicaciones, wansoft). `importar` y `pdf` requieren un archivo como argumento (Excel v9 / PDF del proveedor).
+- Pruebas: `node control-precios/tests/<archivo>.test.mjs` (barras, bitacora, calc, cocina-calc, cocina-carga, cocina-ventas, cocina-importar, pegado, peso, respaldo-*, salida, ubicaciones, wansoft). `importar` y `pdf` requieren un archivo como argumento (Excel v9 / PDF del proveedor).
 
 ## Convenciones de la app
 - Fórmulas espejo del Excel (`js/calc.js`). Única desviación aprobada: en `calcPreciosVenta`, un `precio_ref_con_iva` con `fecha_ref` posterior a la última venta manda sobre esa venta.
@@ -52,11 +52,13 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 - Captura (`cocina/js/vistas/captura.js`, pedido de Soren): una sola tabla de celdas (inicial, entrada, merma, cocido, crudo, final), con filtro por grupo; las columnas calculadas son solo del administrador. Entrada y Merma son el total de la semana: `coc_fijar_total` ajusta los registros de `coc_movimientos`.
 - Recetas y precios con fecha `desde` (lunes); nunca alcanzan una semana cerrada. Al cerrar se guarda la foto en `coc_cierres` y los reportes leen de ahí. Solo se reabre la última cerrada, con motivo.
 - Receta sin renglones = no lleva inventario; platillo sin ninguna versión = falta decidir. La clave del platillo es su nombre sin prefijo de canal.
+- Carga: `coc_cargar` (`migraciones/2026-12-29_cocina_carga_rapida.sql`) trae todo en una consulta; sin ella, `datos.js` lee tabla por tabla. Módulo nuevo = agregarlo a `modulepreload` en `cocina/index.html` (lo revisa `tests/cocina-carga.test.mjs`). El esqueleto está en ese mismo `index.html`. Supabase va en `cocina/js/lib/`, con la versión en el nombre porque se guarda en caché para siempre.
 - Práctica sin base: `/cocina/?demo` (también en las vistas previas), en `cocina/js/demo.js`, que repite las reglas del SQL: si cambia una, cambiar la otra.
 - `cocina-importar.test.mjs` acepta el Excel real como argumento (con el paquete `xlsx`) y compara cada renglón. Ese archivo no se sube.
 
 ## Pendiente (por decisión del usuario: esperar)
 - Aplicar `migraciones/2026-12-29_cocina.sql` en la base real (sin ella, `/cocina/` solo funciona con `?demo`).
+- Aplicar `migraciones/2026-12-29_cocina_carga_rapida.sql`, después de la anterior (sin ella, Cocina funciona pero abre más lento).
 - Aplicar `migraciones/2026-12-28_items_y_recetas_wansoft.sql` en la base real (sin ella, Items, Recetas y Pesar con reporte muestran un aviso).
 - Limpiar datos de prueba (`pruebas/limpiar_datos_de_prueba.sql`, o importar el Excel v9 real en Datos y respaldo).
 - Publicar en Netlify (`control-precios/netlify.toml` ya listo; carpeta a publicar: `control-precios`).

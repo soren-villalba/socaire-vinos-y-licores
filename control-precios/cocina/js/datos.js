@@ -1,5 +1,5 @@
 // Acceso a la base (Supabase). demo.js ofrece las mismas funciones sin base. Los permisos los decide la base, no esta página.
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
+import { createClient } from './lib/supabase-2.45.4.js'; // propio y en un solo archivo: desde el CDN eran varios, encadenados
 import { SUPABASE_URL, SUPABASE_KEY } from '../../js/config.js';
 
 const traducir = (e) => {
@@ -29,14 +29,36 @@ export function abrirBase() {
       if (x.length < 1000) return numeros(out);
     }
   };
+  const conItems = ({ items, ...d }) => {
+    const porId = new Map(d.recetas.map((r) => [r.id, Object.assign(r, { items: [] })]));
+    for (const i of items) porId.get(i.receta_id)?.items.push(i);
+    return d;
+  };
+  /** Todo en una consulta. Regresa null si a la base todavía le falta coc_cargar: entonces se lee tabla por tabla, más lento. */
+  let rapida = true;
+  const deUna = async (id) => {
+    if (!rapida) return null;
+    const { data, error } = await sb.rpc('coc_cargar', { p_cocina: id ?? null });
+    if (error) { if (error.code === 'PGRST202') { rapida = false; return null; } throw new Error(traducir(error)); }
+    const { cocinas, cocina_id, ...d } = data, cocina = cocinas.find((c) => c.id === cocina_id);
+    return { cocinas, datos: cocina ? conItems({ cocina, ...d }) : null };
+  };
+  const cocinas = () => rpc('coc_mis_cocinas');
   return {
     demo: false,
     sesion: async () => (await sb.auth.getSession()).data.session?.user || null,
     alCambiarSesion: (f) => { const { data } = sb.auth.onAuthStateChange((_e, s) => f(s?.user || null)); return () => data.subscription.unsubscribe(); },
     entrar: async (email, password) => { const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) throw new Error(/invalid/i.test(error.message) ? 'Correo o contraseña incorrectos.' : traducir(error)); },
     salir: () => sb.auth.signOut(),
-    cocinas: () => rpc('coc_mis_cocinas'),
+    /** Al entrar: las cocinas de la persona y los datos de la preferida (o la primera). */
+    async abrir(preferida) {
+      const r = await deUna(preferida); if (r) return r;
+      const cs = await cocinas(), c = cs.find((x) => x.id === preferida) || cs[0];
+      return { cocinas: cs, datos: c ? await this.cargar(c) : null };
+    },
     async cargar(cocina) {
+      const r = await deUna(cocina.id); if (r && r.datos && r.datos.cocina.id === cocina.id) return r.datos;
+      if (r) throw new Error('Ya no tienes acceso a esta cocina. Recarga la página.');
       const c = cocina.id, admin = cocina.rol === 'admin';
       const [insumos, semanas] = await Promise.all([leer('insumos', c, ['orden', 'id']), leer('semanas', c, ['lunes'])]);
       // El detalle solo hace falta de las semanas abiertas; el conteo, también de la anterior a cada una (de ahí sale el inicial).
@@ -49,9 +71,7 @@ export function abrirBase() {
         admin && abiertas.length ? leer('ventas', c, ['semana_id', 'platillo_id'], deAbiertas) : vacio,
         ...(admin ? [leer('precios', c, ['insumo_id', 'desde']), leer('platillos', c, ['nombre', 'id']), leer('recetas', c, ['id']), leer('receta_items', c, ['receta_id', 'insumo_id']),
           leer('cierres', c, ['semana_id', 'insumo_id']), leer('accesos', c, ['correo'])] : [vacio, vacio, vacio, vacio, vacio, vacio])]);
-      const porId = new Map(recetas.map((r) => [r.id, Object.assign(r, { items: [] })]));
-      for (const i of items) porId.get(i.receta_id)?.items.push(i);
-      return { cocina, insumos, semanas, movimientos, conteos, ventas, precios, platillos, recetas, cierres, accesos };
+      return conItems({ cocina, insumos, semanas, movimientos, conteos, ventas, precios, platillos, recetas, items, cierres, accesos });
     },
     bitacora: async (c) => ok(sb.from('coc_bitacora').select('*').eq('cocina_id', c).order('id', { ascending: false }).limit(200)),
     abrirSemana: (c, lunes) => rpc('coc_abrir_semana', { p_cocina: c, p_lunes: lunes }),

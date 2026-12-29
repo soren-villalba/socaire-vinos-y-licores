@@ -20,6 +20,10 @@ const MOVIL = { admin: ['reporte', 'semana', 'conteo', 'ventas'], operador: ['co
 const DEMO = new URLSearchParams(location.search).has('demo');
 const rutaActual = () => location.hash.replace('#/', '');
 
+// El esqueleto está escrito en index.html para que se vea antes de que llegue este archivo; aquí se reutiliza el mismo.
+const raiz = document.getElementById('app'), ESQUELETO = document.getElementById('esqueleto').innerHTML;
+const Esqueleto = () => html`<div role="status" aria-label="Cargando" dangerouslySetInnerHTML=${{ __html: ESQUELETO }}></div>`;
+
 function Login({ api }) {
   const [email, setEmail] = useState(''), [pass, setPass] = useState(''), [error, setError] = useState(''), [entrando, setEntrando] = useState(false);
   const entrar = async (e) => { e.preventDefault(); setEntrando(true); setError(''); try { await api.entrar(email.trim(), pass); } catch (x) { setError(x.message); } setEntrando(false); };
@@ -37,9 +41,8 @@ function App({ api }) {
   useEffect(() => { const h = () => { setRuta(rutaActual()); setMenu(false); setReceta(null); window.scrollTo(0, 0); }; window.addEventListener('hashchange', h); return () => window.removeEventListener('hashchange', h); }, []);
   useEffect(() => { api.sesion().then(setUsuario, (e) => setError(e.message)); return api.alCambiarSesion(setUsuario); }, []);
   const abrir = useCallback(async (preferida) => {
-    const cs = await api.cocinas(); setCocinas(cs);
-    const c = cs.find((x) => x.id === preferida) || cs[0];
-    setCid(c ? c.id : null); setDb(c ? await api.cargar(c) : null);
+    const { cocinas: cs, datos } = await api.abrir(preferida);
+    setCocinas(cs); setCid(datos ? datos.cocina.id : null); setDb(datos);
   }, []);
   const uid = usuario && usuario.id;
   useEffect(() => { setDb(null); setCocinas(null); setError(''); setSid(null); if (uid) abrir().catch((e) => setError(e.message)); }, [uid]);
@@ -61,10 +64,10 @@ function App({ api }) {
   useEffect(() => { const h = () => { if (document.visibilityState === 'visible' && cocina && !document.querySelector('.modal')) recargar(); }; document.addEventListener('visibilitychange', h); return () => document.removeEventListener('visibilitychange', h); }, [cocina]);
 
   if (error) return html`<div class="cargando"><div>${error}<br /><br /><button class="btn" onClick=${() => location.reload()}>Reintentar</button> <button class="btn sec" onClick=${() => api.salir().then(() => location.reload())}>Salir</button></div></div>`;
-  if (usuario === undefined) return html`<div class="cargando">Cargando…</div>`;
+  if (usuario === undefined) return html`<${Esqueleto} />`;
   if (!usuario) return html`<${Login} api=${api} />`;
   if (cocinas && !cocinas.length) return html`<div class="login"><div class="login-caja"><h1>Sin acceso</h1><p>El usuario <b>${usuario.email}</b> no tiene acceso a ninguna cocina. Pide a un administrador que lo agregue.</p><button class="btn sec ancho" onClick=${() => api.salir()}>Salir</button></div></div>`;
-  if (!db || !cocina) return html`<div class="cargando">Cargando datos…</div>`;
+  if (!db || !cocina) return html`<${Esqueleto} />`;
 
   const rol = cocina.rol, permitidas = MENU[rol].flatMap(([, x]) => x), r = permitidas.includes(ruta) ? ruta : permitidas[0], R = RUTAS[r];
   const ir = (x) => { location.hash = '#/' + x; };
@@ -91,5 +94,5 @@ function App({ api }) {
 }
 
 const api = DEMO ? (await import('./demo.js')).abrirDemo() : (await import('./datos.js')).abrirBase();
-document.getElementById('app').textContent = '';
-render(html`<${App} api=${api} />`, document.getElementById('app'));
+raiz.dataset.listo = '1'; raiz.textContent = '';
+render(html`<${App} api=${api} />`, raiz);
