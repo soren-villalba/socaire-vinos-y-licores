@@ -166,3 +166,13 @@ export function avisoConteo({ final, inicial, entrada, unidad }) {
   if (num(inicial) === null || final <= habia * 1.02 + 0.05) return null;
   return unidad !== 'PZA' && final > Math.max(50, habia * 20) ? '¿Lo escribiste en gramos? Va en ' + (unidad === 'KG' ? 'kilos' : 'litros') + '.' : 'Es más de lo que había más lo que entró. Revisa el conteo o si falta una entrada.';
 }
+
+// ---------- Captura en tabla ----------
+/** Lee lo escrito en una celda. Acepta sumas (12+8) y, en entradas y merma, +8 para agregar a lo que ya había. */
+export function leerCelda(t, previo, acumula) {
+  let x = String(t).replace(/[$\s]/g, ''); if (!x) return null;
+  x = x.replace(/(\d),(\d{1,2})(?!\d)/g, '$1.$2').replace(/,/g, '');
+  const mas = x[0] === '+'; if (mas) x = x.slice(1);
+  const ps = x.split('+'); if ((mas && !acumula) || ps.some((p) => !/^(\d+\.?\d*|\.\d+)$/.test(p))) return NaN;
+  return round(ps.reduce((a, p) => a + Number(p), mas ? previo || 0 : 0));
+}

@@ -1,7 +1,7 @@
 // Administrador: revisar la semana, abrirla, cerrarla o reabrirla. Y cargar las ventas de Wansoft.
 import { html, useState, useMemo, Cab, Chips, Tabla, Modal, Campo, NumInput, Filtro, MenuMas, intentar, toast, confirmar, fmt } from '../../../js/ui.js';
 import { CDN } from '../../../js/config.js';
-import { SelSemana, Estado, EstadoSemana, cant, signoCant, pesos, pesos0, coincide, uni, plural } from '../comun.js';
+import { SelSemana, Estado, EstadoSemana, cant, signoCant, pesos, pesos0, coincide, uni, plural, useCalc, SwitchCalc } from '../comun.js';
 import { evaluarSemana, paraCerrar, totales, nombreSemana, lunesDe, masDias, hoyISO, vigente, agrupar, aInventario, round, avisoConteo } from '../calc.js';
 import { leerPegado, leerReporte } from '../ventas.js';
 
@@ -70,12 +70,8 @@ function Reabrir({ api, semana, recargar, onCerrar }) {
     <div class="barra-accion"><button class="btn">Reabrir</button><button type="button" class="btn sec" onClick=${onCerrar}>Cancelar</button></div></form><//>`;
 }
 
-// El switch solo cambia lo que se muestra en este dispositivo; no toca ningún dato ni los permisos.
-const CLAVE_CALC = 'coc_ver_calculado';
-const leerCalc = () => { try { return localStorage.getItem(CLAVE_CALC) !== 'no'; } catch { return true; } };
-
 export function Semana({ db, api, semana: s, elegir, recargar, ir }) {
-  const [ver, setVer] = useState(null), [modal, setModal] = useState(null), [f, setF] = useState('todos'), [calc, setCalc] = useState(leerCalc);
+  const [ver, setVer] = useState(null), [modal, setModal] = useState(null), [f, setF] = useState('todos'), [calc, setCalc] = useCalc();
   const ev = useMemo(() => (s ? evaluarSemana(db, s) : null), [db, s]);
   if (!s) return html`<${Cab} titulo="Semana" sub="Una semana va de lunes a domingo." /><div class="tarjeta"><p>Todavía no hay semanas. ${db.insumos.length ? 'Abre la primera: el operador contará lo que hay al empezar.' : html`Primero da de alta tus <a href="#/insumos">insumos</a>, o <a href="#/config">importa el Excel de cocina</a>.`}</p>
     ${db.insumos.length ? html`<${AbrirSemana} ...${{ db, api, recargar, elegir }} />` : null}</div>`;
@@ -83,7 +79,7 @@ export function Semana({ db, api, semana: s, elegir, recargar, ir }) {
   const es = (x, v) => (v === 'pend' ? !['OK', 'FALTANTE', 'SOBRANTE', 'SIN CONTROL'].includes(x.estado) : x.estado === v);
   const opciones = [['FALTANTE', 'Faltantes'], ['SOBRANTE', 'Sobrantes'], ['OK', 'En tolerancia'], ['pend', 'Incompletos']].map(([v, tt]) => ({ v, n: ev.filas.filter((x) => es(x, v)).length, tt })).filter((o) => o.n || o.v === f).map((o) => ({ v: o.v, t: `${o.tt} (${o.n})` }));
   const filas = ev.filas.filter((x) => !calc || f === 'todos' || es(x, f));
-  const cambiarCalc = () => { const v = !calc; setCalc(v); setF('todos'); try { localStorage.setItem(CLAVE_CALC, v ? 'si' : 'no'); } catch { /* sin almacenamiento: dura mientras la pantalla está abierta */ } };
+  const cambiarCalc = (v) => { setCalc(v); setF('todos'); };
   const dinero = (x) => (x.estado === 'FALTANTE' ? x.$faltante : x.estado === 'SOBRANTE' ? x.$sobrante : null);
   const col = (k, tt, c) => ({ k, t: tt, cls: 'der ' + (c || ''), f: (v) => cant(v) });
   const fila = ver && ev.filas.find((x) => x.insumo_id === ver);
@@ -100,7 +96,7 @@ export function Semana({ db, api, semana: s, elegir, recargar, ir }) {
         ${s.entregado_en ? html`<button class="btn sec" onClick=${() => intentar(async () => { await api.devolver(s.id); await recargar(); }, 'El operador ya puede corregir')}>Devolver conteo al operador</button>` : null}</div>` : null}
     ${calc ? html`<div class="sem-chips"><${Chips} items=${[{ v: pesos0(t.$faltante), t: t.sinPrecio ? `faltante (${t.sinPrecio} sin precio)` : 'faltante', c: t.$faltante ? 'rojo' : '' }, { v: pesos0(t.$merma), t: 'merma' }, { v: t.pctOk === null ? '—' : fmt.pct(t.pctOk, 0), t: 'en tolerancia' }]} /></div>` : null}
     <div class="sem-barra">${calc ? html`<${Filtro} valor=${f} onCambio=${setF} opciones=${[{ v: 'todos', t: 'Todos' }, ...opciones]} />` : html`<span class="nota">Solo lo capturado.</span>`}
-      <button type="button" class="tema-switch sem-switch" role="switch" aria-checked=${calc} onClick=${cambiarCalc}><span>Ver lo calculado</span><span class="pista" aria-hidden="true"><span class="perilla"></span></span></button></div>
+      <${SwitchCalc} v=${calc} onCambio=${cambiarCalc} /></div>
     <div class=${'tabla-sem' + (calc ? ' calc' : '')}><${Tabla} key=${calc} filas=${filas} clave=${(x) => x.insumo_id} onFila=${(x) => setVer(x.insumo_id)} vacio="Ningún insumo con ese filtro." cols=${[
       { k: 'n', t: 'Insumo', principal: true, v: (x) => x.insumo.nombre, f: (v, x) => html`<span>${v} <small>${uni(x.insumo.unidad)}</small></span>` },
       col('inicial', 'Inicial', 'base'), col('entrada', 'Entradas', 'base'), col('merma', 'Merma', 'base'),

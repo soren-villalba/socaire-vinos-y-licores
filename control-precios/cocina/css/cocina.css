@@ -24,13 +24,26 @@
 .tabla-sem td:not(.principal) small { display: block; } .tabla-sem .tabla th, .tabla-sem .tabla td { padding-left: 14px; padding-right: 14px; } .tabla-sem .tabla td { height: 50px; }
 @media (min-width: 861px) and (max-width: 1100px) { .tabla-sem.calc .tabla th, .tabla-sem.calc .tabla td { padding-left: 5px; padding-right: 5px; font-size: 12.5px; } .tabla-sem.calc .tabla th { font-size: 11px; } }
 
-/* Conteo */
-.conteo section { margin-bottom: 18px; } .conteo h3 { margin-bottom: 6px; }
-.cc-fila { display: flex; align-items: center; gap: 14px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--linea); border-left: 4px solid var(--linea); border-radius: var(--radio); margin-bottom: 6px; }
-.cc-fila.hecha { border-left-color: var(--verde); }
-.cc-nom { flex: 1; min-width: 0; } .cc-nom b { font-size: 15px; } .cc-nom small { color: var(--txt2); margin-left: 6px; } .cc-nom .ambar-txt { display: block; font-size: 12.5px; }
-.cc-campo small { display: block; font-size: 11.5px; color: var(--txt2); text-align: right; } .cc { display: block; width: 112px; } .cc input { text-align: right; font-size: 16px; font-variant-numeric: tabular-nums; }
-.cc-campo.final input { font-weight: 700; } .cc.mal input { border-color: var(--rojo); } .cc-fijo { display: block; width: 90px; text-align: right; font-size: 16px; }
+/* Captura: cada celda es un bloque que se toca y se escribe */
+.sem-barra .buscar { flex: 0 1 260px; margin: 0; }
+.rejilla-wrap { max-height: 74vh; overflow: auto; }
+.rejilla { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+.rejilla thead th { position: sticky; top: 0; z-index: 1; background: var(--panel2); font-size: 11.5px; color: var(--txt2); text-align: right; padding: 9px 14px 9px 4px; border-bottom: 1px solid var(--linea); white-space: nowrap; }
+.rejilla thead th:first-child { text-align: left; padding-left: 14px; }
+.rejilla tbody th { text-align: left; font-weight: 400; padding: 6px 8px 6px 14px; min-width: 130px; } .rejilla tbody b { font-weight: 600; } .rejilla small { color: var(--txt2); font-size: 12px; }
+.rejilla tbody td { padding: 5px 4px; text-align: right; } .rejilla tbody tr:not(.sep) > * { border-bottom: 1px solid var(--linea); } .rejilla tbody:last-child tr:last-child > * { border-bottom: 0; }
+.rejilla .sep th { background: var(--panel2); font-size: 12px; font-weight: 700; color: var(--txt2); padding: 6px 14px; border-bottom: 1px solid var(--linea); }
+.rejilla .ambar-txt { font-size: 12px; max-width: 240px; }
+.celda { display: inline-block; width: 82px; } .celda input { width: 100%; min-height: 38px; padding: 6px 10px; text-align: right; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--txt) 6%, var(--panel)); border: 1px solid transparent; border-radius: 8px; color: var(--txt); }
+.celda input::placeholder { color: var(--txt2); font-weight: 400; font-style: italic; opacity: 1; } .celda input:hover { border-color: var(--borde-campo); } .celda input:focus { background: var(--panel); border-color: var(--marca2); }
+.celda.final input { border-color: var(--linea); } .hecha .celda.final input, .celda.ok input { border-color: var(--verde); } .celda.corregida input { border-color: var(--ambar); } .celda.mal input { border-color: var(--rojo); background: var(--rojo-bg); }
+.celda.fija { padding: 6px 10px; color: var(--txt2); } .celda.fija.final { color: var(--txt); font-weight: 600; }
+.rejilla td.calc { padding: 6px 10px 6px 4px; white-space: nowrap; } .rejilla td.fuerte { font-weight: 700; } .rejilla td.neg { color: var(--rojo); } .rejilla td.pri, .rejilla th.pri { border-left: 1px solid var(--linea); padding-left: 10px; }
+.con-calc .celda { width: 70px; } .con-calc .celda input { padding: 6px 8px; } .con-calc .celda.fija { padding: 6px 8px; } .con-calc thead th { padding-right: 11px; }
+@media (min-width: 861px) and (max-width: 1150px) { .celda { width: 66px; } .con-calc .celda { width: 58px; } .rejilla .celda input { padding: 6px; font-size: 13.5px; } .rejilla tbody th { min-width: 100px; } .rejilla thead th { font-size: 11px; padding-right: 9px; } .rejilla td.calc { padding-right: 6px; font-size: 12.5px; } }
+
+/* Los avisos no tapan el botón de entregar */
+.app:has(.barra-pedido) .toasts { bottom: 96px; }
 
 /* Recetas */
 .rec-fila { display: grid; grid-template-columns: 1fr 100px 84px 90px 28px; gap: 10px; align-items: end; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px dashed var(--linea); }
@@ -51,7 +64,7 @@ i.c-falt { background: var(--g-falt); } i.c-merma { background: var(--g-merma); 
 
 @media (max-width: 860px) {
   .form-mov { grid-template-columns: 1fr 1fr; } .form-mov > .campo:first-child, .form-mov > .campo:nth-child(4), .form-mov > .btn { grid-column: 1 / -1; } .form-mov > .btn { margin-top: 0; }
-  .cc-fila { flex-wrap: wrap; padding: 10px 12px; } .cc { width: 100px; } .may-fila { grid-template-columns: 1fr auto; } .may-pista { grid-column: 1 / -1; grid-row: 2; }
+  .may-fila { grid-template-columns: 1fr auto; } .may-pista { grid-column: 1 / -1; grid-row: 2; }
   .rec-fila { grid-template-columns: 1fr 1fr 28px; } .rec-fila > .campo:first-child { grid-column: 1 / -1; } .rec-costo { grid-column: 1 / 3; text-align: left; } .sel-semana { min-width: 0; width: 100%; }
   .sem-chips .chip { flex: 1 1 0; }
   .sem-barra { flex-direction: column-reverse; align-items: stretch; } .sem-switch { justify-content: space-between; padding: 8px 2px; }
@@ -64,4 +77,15 @@ i.c-falt { background: var(--g-falt); } i.c-merma { background: var(--g-merma); 
   .tabla-sem.calc .tabla td.principal { grid-column: 1 / 8; } .tabla-sem.calc .tabla td.res { grid-column: 8 / -1; order: -1; text-align: right; }
   .tabla-sem.calc .tabla td.base { grid-column: span 3; } .tabla-sem.calc .tabla td { grid-column: span 4; }
   .tabla-sem td.fuerte small { display: inline; margin-left: 6px; } .tabla-sem td.res small { display: inline; margin-left: 6px; }
+  .sem-barra .buscar { flex: none; }
+  /* En el celular cada insumo es una tarjeta con sus seis celdas */
+  .rejilla-wrap { max-height: none; overflow: visible; } .rejilla, .rejilla tbody { display: block; } .rejilla thead { display: none; }
+  .rejilla tbody tr { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: var(--panel); border: 1px solid var(--linea); border-radius: var(--radio); box-shadow: var(--sombra); padding: 10px 12px; margin-bottom: 8px; }
+  .rejilla.con-calc tbody tr { grid-template-columns: repeat(12, 1fr); } .rejilla.con-calc tbody td { grid-column: span 4; } .rejilla.con-calc tbody td.calc { grid-column: span 3; }
+  .rejilla tbody tr:not(.sep) > *, .rejilla tbody th, .rejilla tbody td { padding: 0; border: 0; } .rejilla tbody th { grid-column: 1 / -1; font-size: 15px; } .rejilla .ambar-txt { max-width: none; }
+  .rejilla.con-calc tbody th { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; } .rejilla.con-calc tbody th > div:not(.ambar-txt) { margin-left: auto; } .rejilla.con-calc .ambar-txt { width: 100%; }
+  .rejilla tbody td { text-align: left; } .rejilla tbody td::before { content: attr(data-l); display: block; font-size: 11.5px; color: var(--txt2); margin-bottom: 2px; }
+  .rejilla tbody tr.sep { display: block; background: none; border: 0; box-shadow: none; padding: 6px 2px 0; margin: 0 0 6px; } .rejilla tbody tr.sep th { display: block; background: none; border: 0; padding: 0; font-size: 14px; color: var(--txt); }
+  .celda, .con-calc .celda { display: block; width: 100%; } .celda input { min-height: 44px; font-size: 16px; } .celda.fija, .con-calc .celda.fija { padding: 11px 0; }
+  .app:has(.barra-pedido) .toasts { bottom: 190px; }
 }

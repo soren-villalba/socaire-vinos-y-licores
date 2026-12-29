@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { lunesDe, masDias, mesDe, vigente, primeraEditable, ventaPorInsumo, evaluar, evaluarSemana, resumen, totales, costear, avisoConteo, paraCerrar } from '../cocina/js/calc.js';
+import { lunesDe, masDias, mesDe, vigente, primeraEditable, ventaPorInsumo, evaluar, evaluarSemana, resumen, totales, costear, avisoConteo, paraCerrar, leerCelda } from '../cocina/js/calc.js';
 
 assert.equal(lunesDe('2026-12-29'), '2026-12-28'); assert.equal(lunesDe('2027-01-03'), '2026-12-28'); assert.equal(lunesDe('2026-12-28'), '2026-12-28');
 assert.equal(masDias('2026-12-28', 7), '2027-01-04'); assert.equal(mesDe('2026-08-31'), '2026-09', 'la semana es del mes en que termina');
@@ -47,4 +47,6 @@ assert.ok(!('insumo' in paraCerrar(s.filas)[0]));
 const k = costear(recetas[1].items, db.precios, insumos, '2026-01-12'); assert.equal(k.costo, 20); assert.deepEqual(k.faltan, ['PAN']);
 assert.match(avisoConteo({ final: 1800, inicial: 1.9, entrada: 0, unidad: 'KG' }), /gramos/); assert.equal(avisoConteo({ final: 3, inicial: 2, entrada: 2, unidad: 'KG' }), null);
 assert.match(avisoConteo({ final: 30, inicial: 10, entrada: 2, unidad: 'PZA' }), /más de lo que había/);
+for (const [t, previo, acumula, v] of [['', 5, true, null], ['12.5', 5, true, 12.5], ['12+8', 5, true, 20], ['+8', 5, true, 13], ['+8', null, true, 8], ['1,5', null, false, 1.5], ['1,250', null, false, 1250], ['0', null, false, 0],
+  ['+8', 5, false, NaN], ['-3', 5, true, NaN], ['abc', 5, true, NaN], ['1.2.3', 5, true, NaN], ['8+', 5, true, NaN]]) assert.deepEqual(leerCelda(t, previo, acumula), v, `celda ${t}`);
 console.log('cocina-calc: ok');

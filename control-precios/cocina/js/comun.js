@@ -1,5 +1,5 @@
 // Piezas compartidas por las pantallas de cocina.
-import { html, fmt } from '../../js/ui.js';
+import { html, fmt, useState } from '../../js/ui.js';
 import { nombreSemana, masDias, lunesDe, hoyISO, primeraEditable } from './calc.js';
 
 export const uni = (u) => ({ KG: 'kg', LT: 'L', PZA: 'pza' }[u] || u);
@@ -40,3 +40,11 @@ export function OpInsumos({ insumos, valor }) {
   const grupos = [...new Set(insumos.map((i) => i.grupo || 'Otros'))];
   return html`<option value="" selected=${!valor}>Elige un insumo…</option>${grupos.map((g) => html`<optgroup label=${g}>${insumos.filter((i) => (i.grupo || 'Otros') === g).map((i) => html`<option value=${i.id} selected=${i.id === valor}>${i.nombre} (${uni(i.unidad)})</option>`)}</optgroup>`)}`;
 }
+
+// El switch solo cambia lo que ve el administrador en este dispositivo; no toca ningún dato ni los permisos.
+const CLAVE_CALC = 'coc_ver_calculado';
+export function useCalc() {
+  const [v, setV] = useState(() => { try { return localStorage.getItem(CLAVE_CALC) !== 'no'; } catch { return true; } });
+  return [v, (x) => { setV(x); try { localStorage.setItem(CLAVE_CALC, x ? 'si' : 'no'); } catch { /* sin almacenamiento: dura mientras la pantalla está abierta */ } }];
+}
+export const SwitchCalc = ({ v, onCambio }) => html`<button type="button" class="tema-switch sem-switch" role="switch" aria-checked=${v} onClick=${() => onCambio(!v)}><span>Ver lo calculado</span><span class="pista" aria-hidden="true"><span class="perilla"></span></span></button>`;

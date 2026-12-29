@@ -1,6 +1,6 @@
 // Inventario de cocina: sesión, menú según el tipo de usuario y navegación. Comparte estilos y piezas de interfaz con Barra (../../js/ui.js).
 import { html, render, useState, useEffect, useCallback, useRef, Toasts, Logo, Icono, Confirmaciones, TemaSwitch, toast } from '../../js/ui.js';
-import { Movimientos, Conteo } from './vistas/captura.js';
+import { Movimientos, Captura } from './vistas/captura.js';
 import { Semana, Ventas } from './vistas/semana.js';
 import { Recetas, Insumos, EditorReceta } from './vistas/catalogos.js';
 import { Reporte } from './vistas/reporte.js';
@@ -8,15 +8,15 @@ import { Config } from './vistas/config.js';
 
 const RUTAS = {
   reporte: { t: 'Mayores faltantes', c: 'Reporte', i: 'barras', V: Reporte }, semana: { t: 'Semana', i: 'lista_check', V: Semana },
-  movimientos: { t: 'Entradas y merma', c: 'Entradas', i: 'subir', V: Movimientos }, conteo: { t: 'Conteo final', c: 'Conteo', i: 'caja', V: Conteo },
+  conteo: { t: 'Captura', i: 'caja', V: Captura }, movimientos: { t: 'Entradas y merma por día', c: 'Por día', i: 'subir', V: Movimientos },
   ventas: { t: 'Ventas de Wansoft', c: 'Ventas', i: 'ventas', V: Ventas }, recetas: { t: 'Recetas', i: 'documento', V: Recetas },
   insumos: { t: 'Insumos y precios', i: 'etiqueta', V: Insumos }, config: { t: 'Configuración', i: 'ajustes', V: Config },
 };
 const MENU = {
-  admin: [['Control', ['reporte', 'semana']], ['Captura', ['movimientos', 'conteo', 'ventas']], ['Catálogos', ['recetas', 'insumos']], ['Más', ['config']]],
-  operador: [['Captura', ['movimientos', 'conteo']]],
+  admin: [['Control', ['reporte', 'semana']], ['Captura', ['conteo', 'movimientos', 'ventas']], ['Catálogos', ['recetas', 'insumos']], ['Más', ['config']]],
+  operador: [['Captura', ['conteo', 'movimientos']]],
 };
-const MOVIL = { admin: ['reporte', 'semana', 'movimientos', 'conteo'], operador: ['movimientos', 'conteo'] };
+const MOVIL = { admin: ['reporte', 'semana', 'conteo', 'ventas'], operador: ['conteo', 'movimientos'] };
 const DEMO = new URLSearchParams(location.search).has('demo');
 const rutaActual = () => location.hash.replace('#/', '');
 

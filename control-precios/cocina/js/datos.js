@@ -61,6 +61,7 @@ export function abrirBase() {
     reabrir: (s, motivo) => rpc('coc_reabrir', { p_semana: s, p_motivo: motivo }),
     guardarMovimiento: (c, m) => ok(sb.from('coc_movimientos').insert({ ...m, cocina_id: c })),
     borrarMovimiento: async (id) => { if (!(await ok(sb.from('coc_movimientos').delete().eq('id', id).select('id'))).length) throw new Error('Ese registro ya no existe.'); },
+    fijarTotal: (_c, m) => rpc('coc_fijar_total', { p_semana: m.semana_id, p_insumo: m.insumo_id, p_tipo: m.tipo, p_total: m.total, p_antes: m.antes, p_fecha: m.fecha }),
     // Solo viaja el campo que cambió: dos personas contando a la vez no se pisan.
     guardarConteo: (c, semana_id, insumo_id, campos) => ok(sb.from('coc_conteos').upsert({ cocina_id: c, semana_id, insumo_id, ...campos }, { onConflict: 'semana_id,insumo_id' })),
     guardarVentas: (s, items) => rpc('coc_guardar_ventas', { p_semana: s, p_items: items }),

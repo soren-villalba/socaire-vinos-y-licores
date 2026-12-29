@@ -277,6 +277,32 @@ begin
   perform public.coc_anotar(s.cocina_id, s.id, 'devolver conteo', null);
 end $$;
 
+-- Captura en tabla: se escribe el total de la semana y aquí se ajustan los registros. Si alguien más lo cambió (p_antes ya no coincide), avisa.
+-- Corre con los permisos de quien captura: las reglas de semana cerrada o entregada son las mismas de siempre.
+create or replace function public.coc_fijar_total(p_semana bigint, p_insumo bigint, p_tipo text, p_total numeric, p_antes numeric, p_fecha date) returns void
+language plpgsql security invoker set search_path = '' as $$
+declare c bigint; dif numeric; m record;
+begin
+  select cocina_id into c from public.coc_semanas where id = p_semana;
+  if c is null then raise exception 'Esa semana no existe.'; end if;
+  if p_total is null or p_total < 0 then raise exception 'La cantidad no puede ser negativa.'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(format('coc %s %s %s', p_semana, p_insumo, p_tipo), 0));
+  select p_total - coalesce(sum(cantidad), 0) into dif from public.coc_movimientos where semana_id = p_semana and insumo_id = p_insumo and tipo = p_tipo;
+  if abs(p_total - dif - coalesce(p_antes, 0)) > 0.0005 then raise exception 'Alguien más cambió esa cantidad. Revísala y vuelve a escribirla.'; end if;
+  if dif > 0 then
+    -- Corregir lo que uno mismo acaba de poner el mismo día no crea otro registro.
+    select id into m from public.coc_movimientos where semana_id = p_semana and insumo_id = p_insumo and tipo = p_tipo and fecha = p_fecha and nota is null and correo = public.coc_correo() order by id desc limit 1;
+    if found then update public.coc_movimientos set cantidad = cantidad + dif where id = m.id;
+    else insert into public.coc_movimientos (cocina_id, semana_id, insumo_id, tipo, cantidad, fecha) values (c, p_semana, p_insumo, p_tipo, dif, p_fecha); end if;
+  elsif dif < 0 then
+    for m in select id, cantidad from public.coc_movimientos where semana_id = p_semana and insumo_id = p_insumo and tipo = p_tipo order by fecha desc, id desc loop
+      exit when dif >= 0;
+      if m.cantidad <= -dif then delete from public.coc_movimientos where id = m.id; dif := dif + m.cantidad;
+      else update public.coc_movimientos set cantidad = cantidad + dif where id = m.id; dif := 0; end if;
+    end loop;
+  end if;
+end $$;
+
 -- p_filas: lo que el administrador está viendo. Si alguien capturó algo mientras tanto, no cierra: pide recargar.
 create or replace function public.coc_cerrar(p_semana bigint, p_filas jsonb) returns void language plpgsql security definer set search_path = '' as $$
 declare s public.coc_semanas;
