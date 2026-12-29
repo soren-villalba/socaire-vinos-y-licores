@@ -102,7 +102,7 @@ function Login() {
   };
   return html`<div class="login"><form class="login-caja" onSubmit=${entrar}>
     <div class="logo"><${Logo} ancho=${240} /></div>
-    <h1>Control de precios</h1><p class="sub">Entra con tu correo para continuar</p>
+    <h1>Barra</h1><p class="sub">Entra con tu correo para continuar</p>
     <label class="campo"><span>Correo</span><input type="email" autocomplete="username" value=${email} onInput=${(e) => setEmail(e.target.value)} required /></label>
     <label class="campo"><span>Contraseña</span><input type="password" autocomplete="current-password" value=${pass} onInput=${(e) => setPass(e.target.value)} required /></label>
     ${error ? html`<div class="aviso rojo">${error}</div>` : null}

@@ -1,7 +1,7 @@
 // Control de inventario por peso (botellas abiertas en barra): alta de la botella llena y cerrada, pesaje contra los shots
 // vendidos en Wansoft, y lista de botellas con su merma. La lógica está en js/peso.js; la base recalcula todo al guardar.
 import { html, useState, useMemo, useRef, fmt, Tabla, Chips, Cab, Campo, NumInput, Modal, SelProducto, Filtro, Badge, Ayuda, intentar, toast, confirmar } from '../ui.js';
-import { insertar, actualizar, borrar } from '../datos.js';
+import { insertar, actualizar, borrar, rpc } from '../datos.js';
 import { hoyISO } from '../calc.js';
 import { calcAlta, calcPesaje, baseDe, taraReferencia, densidadDe, resumenBotellas, SHOT_ML, TOLERANCIA,
   skuNuevo, pareceCodigoBarras, validarProductoNuevo, PRESENTACIONES_ML } from '../peso.js';
@@ -9,7 +9,7 @@ import { buscarCodigo } from './inventario.js';
 import { CampoUbicacion, useUbicacion, ubParaGuardar, nombreUbicacion } from './ubicacion-ui.js';
 import { hayVariasUbicaciones, capturasDe } from '../ubicaciones.js';
 
-export const ES_ETIQUETA = /^(\d{16})$/;
+const ES_ETIQUETA = /^(\d{16})$/;
 const g = (v) => (typeof v === 'number' && Number.isFinite(v) ? `${fmt.num(v, Number.isInteger(v) ? 0 : 1)} g` : '');
 const shots = (v) => (typeof v === 'number' && Number.isFinite(v) ? fmt.num(v, Number.isInteger(v) ? 0 : 1) : '');
 const tolCfg = (cfg) => (Number.isFinite(cfg.peso_tolerancia) ? cfg.peso_tolerancia : TOLERANCIA);
@@ -61,10 +61,9 @@ function PesoAlta_({ db, cfg, recargar, ir }) {
 
   const escanear = (codigo) => {
     const x = buscarCodigo(db, codigo);
-    if (!x && db.etiqueta && ES_ETIQUETA.test(codigo.trim())) { db.etiqueta(codigo.trim()).then((u) => (u ? escanear(codigo) : toast('Esa etiqueta no es de esta sucursal.', 'error')), (e) => toast(e.message, 'error')); return true; }
+    if (!x && db.sucursal && ES_ETIQUETA.test(codigo.trim())) { toast('Esa etiqueta no es de esta sucursal.', 'error'); return true; }
     if (!x) {
       if (!pareceCodigoBarras(codigo)) return false; // no es un código: que la lista de productos atienda el Enter
-      if (db.sucursal) { toast('Ese código no está en el Catálogo. Pide a un administrador que lo dé de alta.', 'error'); return true; }
       abrirNuevo(codigo); toast('Ese código no está en el Catálogo: escribe el nombre para darlo de alta.');
       return true;
     }
@@ -81,6 +80,7 @@ function PesoAlta_({ db, cfg, recargar, ir }) {
 
   // Producto mínimo en el Catálogo (+ su código de barras). Regresa el producto o null si falló.
   const crearProducto = async () => {
+    if (db.sucursal) return (await intentar(() => rpc('cp_suc_producto', { p_ubicacion: db.sucursal, p: { producto: nuevo.producto, categoria: nuevo.categoria, presentacion_ml: nuevo.ml, codigo: nuevo.codigo } }))) || null;
     const datos = { sku: skuNuevo(db.productos), producto: nuevo.producto.trim(), categoria: nuevo.categoria, presentacion_ml: nuevo.ml,
       notas: 'Alta desde Control por peso (' + hoyISO() + '). Completar precio y datos en Catálogo.' };
     const fila = await intentar(() => insertar('cp_productos', [datos]));
@@ -122,7 +122,7 @@ function PesoAlta_({ db, cfg, recargar, ir }) {
     <div class="rejilla-res">
       <div class="tarjeta"><h3>Botella</h3>
         ${nuevo ? html`
-          <p class="nota">Producto que no está en el Catálogo. Se da de alta con lo mínimo; el precio se completa después en Catálogo.</p>
+          <p class="nota">Producto que no está en el Catálogo. Se da de alta con lo mínimo${db.sucursal ? '' : '; el precio se completa después en Catálogo'}.</p>
           <${Campo} t="Nombre del producto" ayuda="Marca y variedad, por ejemplo Don Julio 70.">
             <input value=${nuevo.producto} autoFocus onInput=${(e) => setN('producto')(e.target.value)} /><//>
           <${Campo} t="Categoría"><select value=${nuevo.categoria} onChange=${(e) => setN('categoria')(e.target.value)}>
@@ -135,15 +135,15 @@ function PesoAlta_({ db, cfg, recargar, ir }) {
             <input value=${nuevo.codigo} inputmode="numeric" onInput=${(e) => setN('codigo')(e.target.value.trim())} onKeyDown=${(e) => { if (e.key === 'Enter') e.preventDefault(); }} /><//>
           <button class="enlace" onClick=${otroProducto}>Cancelar y buscar en el Catálogo</button>
         ` : html`
-          <${Campo} t="Producto" ayuda=${`Escribe el nombre, o escanea la etiqueta Socaire o el código de fábrica y presiona Enter.${db.sucursal ? '' : ' Si no está en el Catálogo, elige Dar de alta como producto nuevo.'}`}>
-            <${SelProducto} productos=${db.productos} value=${sku} onChange=${(s) => { setSku(s); setUnidad(null); }} onCodigo=${escanear} onNuevo=${db.sucursal ? undefined : abrirNuevo} /><//>
-          ${!p && !db.sucursal ? html`<button class="enlace" onClick=${() => abrirNuevo('')}>El producto no está en el Catálogo</button>` : null}
+          <${Campo} t="Producto" ayuda=${`Escribe el nombre, o escanea la etiqueta Socaire o el código de fábrica y presiona Enter. Si no está en el Catálogo, elige Dar de alta como producto nuevo.`}>
+            <${SelProducto} productos=${db.productos} value=${sku} onChange=${(s) => { setSku(s); setUnidad(null); }} onCodigo=${escanear} onNuevo=${abrirNuevo} /><//>
+          ${!p ? html`<button class="enlace" onClick=${() => abrirNuevo('')}>El producto no está en el Catálogo</button>` : null}
           ${unidad ? html`<p class="nota">Botella con código único <span class="mono">${unidad.serie}</span>: el alta y los pesajes quedan también en su historial.</p>` : null}
         `}
         ${p ? html`<dl class="resumen">
           <dt>Categoría</dt><dd>${p.categoria}</dd>
           <dt>Presentación</dt><dd>${p.presentacion_ml ? `${fmt.num(p.presentacion_ml)} ml` : 'sin dato'}</dd>
-          <dt>Densidad</dt><dd>${densidad ? `${fmt.num(densidad, 2)} g/ml` : nuevo ? 'falta' : db.sucursal ? 'Falta: avisa a un administrador' : html`<button class="enlace" onClick=${() => ir('config')}>Falta: agrégala en Configuración</button>`}</dd>
+          <dt>Densidad</dt><dd>${densidad ? `${fmt.num(densidad, 2)} g/ml` : nuevo ? 'falta' : db.sucursal ? 'Falta: avisa a quien lleva Control de precios' : html`<button class="enlace" onClick=${() => ir('config')}>Falta: agrégala en Configuración</button>`}</dd>
           ${taraRef ? html`<dt>Vidrio de otras botellas</dt><dd>${g(taraRef)}</dd>` : null}
         </dl>` : null}
         <${CampoUbicacion} db=${db} value=${ub} onChange=${setUb} t="Barra / ubicación" />

@@ -94,10 +94,11 @@ function Editor({ d, x, api, onCerrar, onGuardado, onEntrega, onClave, onQuitar 
     <div class="rejilla2"><${Campo} t="Nombre"><input value=${p.nombre || ''} required onInput=${(e) => setP({ ...p, nombre: e.target.value })} /><//>
       <${Campo} t="Correo"><input type="email" value=${p.correo} required disabled=${!nueva} onInput=${(e) => setP({ ...p, correo: e.target.value })} /><//></div>
     ${d.general || d.ubicaciones.length ? html`<fieldset class="usr-sis"><legend>Barra</legend>
-      ${d.general ? html`<label class="check"><input type="checkbox" checked=${p.general} disabled=${p.yo} onChange=${(e) => setP({ ...p, general: e.target.checked })} /> <span>Administrador general: ve y cambia todo, en todas las sucursales, con costos y precios.</span></label>` : null}
-      ${p.general ? null : html`${lugares('barra', d.ubicaciones, p.yo)}
-        ${enBarra && !p.yo ? html`<${Interruptor} v=${p.activo} onCambio=${(v) => setP({ ...p, activo: v })} t="Puede entrar a Barra" />` : null}
-        <p class="nota">El operador solo pesa, cuenta y recibe: no ve existencias, mermas ni cuánto debería haber. El administrador ve eso y da de alta a su gente.</p>`}</fieldset>` : null}
+      ${lugares('barra', d.ubicaciones, p.yo && !p.general)}
+      <p class="nota">El operador solo pesa botellas: no ve mermas ni cuánto debería haber. El administrador da de alta las botellas, compara contra Wansoft y maneja a su gente. Ninguno de los dos ve precios.</p>
+      ${enBarra && !p.yo && !p.general ? html`<${Interruptor} v=${p.activo} onCambio=${(v) => setP({ ...p, activo: v })} t="Puede entrar a Barra" />` : null}
+      ${d.general ? html`${p.yo ? html`<p class="nota">Tienes Control de precios. Solo te lo puede quitar otra persona que también lo tenga.</p>` : html`<${Interruptor} v=${p.general} onCambio=${(v) => setP({ ...p, general: v })} t="Control de precios" />
+        <p class="nota">Abre toda Barra, en todas las sucursales: costos, precios, compras, ventas, clientes, inventario y usuarios. Dáselo solo a quien deba ver todo.</p>`}` : null}</fieldset>` : null}
     ${d.cocinas.length ? html`<fieldset class="usr-sis"><legend>Cocina</legend>${lugares('cocinas', d.cocinas, p.yo)}
       <p class="nota">El operador solo captura: no ve ventas, recetas, precios ni cuánto debería quedar.</p></fieldset>` : null}
     <div class="barra-accion"><button class="btn" disabled=${ocupado}>${ocupado ? 'Guardando…' : nueva ? 'Dar de alta' : 'Guardar'}</button><button type="button" class="btn sec" onClick=${onCerrar}>Cancelar</button>
@@ -119,11 +120,11 @@ export function Usuarios({ api, titulo = true }) {
   useEffect(() => { api.lista().then((r) => (r.general === undefined ? setFalta('FALTA_BASE') : setD(r)), (e) => setFalta(e.message)); }, []);
   const cab = titulo ? html`<${Cab} titulo="Usuarios" sub="Quién entra a Barra y a Cocina, y qué puede ver.">${d ? html`<button class="btn" onClick=${() => setEditar({})}>Nueva persona</button>` : null}<//>`
     : d ? html`<div class="barra-accion usr-alta"><button class="btn" onClick=${() => setEditar({})}>Nueva persona</button></div>` : null;
-  if (falta) return html`<div>${cab}<div class="aviso ambar">${falta === 'FALTA_BASE' ? html`Falta preparar la base para esta pantalla. Hay que ejecutar en Supabase <span class="mono">migraciones/2026-12-29_usuarios.sql</span> y luego <span class="mono">2026-12-29_usuarios_barra_roles.sql</span>, y recargar.` : falta}</div></div>`;
+  if (falta) return html`<div>${cab}<div class="aviso ambar">${falta === 'FALTA_BASE' ? html`Falta preparar la base para esta pantalla. Hay que ejecutar en Supabase <span class="mono">migraciones/2026-12-29_usuarios.sql</span> luego <span class="mono">2026-12-29_usuarios_barra_roles.sql</span> y al final <span class="mono">2026-12-29_usuarios_tres_permisos.sql</span>, y recargar.` : falta}</div></div>`;
   if (!d) return html`<div>${cab}<div class="vacio">Cargando…</div></div>`;
   const nom = (xs, id) => (xs.find((y) => y.id === id) || {}).nombre;
   const lista = (xs, ys) => ys.map((c) => (nom(xs, c.id) ? `${nom(xs, c.id)}: ${ROL[c.rol].toLowerCase()}` : null)).filter(Boolean).join(', ');
-  const enBarra = (x) => (x.general ? 'Administrador general' : lista(d.ubicaciones, x.barra)), activo = (x) => x.barra.some((c) => c.activo);
+  const enBarra = (x) => (x.general ? 'Control de precios, todas las sucursales' : lista(d.ubicaciones, x.barra)), activo = (x) => x.barra.some((c) => c.activo);
   const enCocina = (x) => lista(d.cocinas, x.cocinas);
   const hayBarra = d.general || d.ubicaciones.length > 0;
   const activar = (x, v) => intentar(async () => setD(await api.guardar({ correo: x.correo, barra: x.barra.map((c) => ({ ...c, activo: v })) })), v ? 'Ya puede entrar a Barra' : 'Ya no puede entrar a Barra');

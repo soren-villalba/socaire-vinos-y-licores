@@ -146,7 +146,7 @@ Regla: **nunca tocar tablas sin prefijo `cp_`** (pertenecen a la app de pedidos 
 | `cp_palabras_categoria` | Palabras clave para sugerir categoría de un SKU nuevo |
 | `cp_duenos` | `user_id`: quién puede ver y editar todo |
 | `cp_accesos` | Gente de sucursal: `ubicacion_id`, `correo`, `rol` (admin / operador), `activo`. Solo se usa con las funciones `cp_usr_*` y `cp_suc_*` |
-| `cp_capturas` | Pesos y conteos del operador por revisar: `ubicacion_id`, `tipo` (peso / conteo), `clave` (botella o SKU), `valor`, `correo` |
+| `cp_capturas` | Pesos del operador por revisar: `ubicacion_id`, `tipo` (peso; conteo ya no se usa), `clave` (botella), `valor`, `correo` |
 | `cp_personas` | `correo`, `nombre` para la pantalla Usuarios |
 | `cp_codigos` | Códigos de barras de fábrica ligados a un producto: `sku`, `codigo`, `tipo` (botella / caja), `unidades` |
 | `cp_ajustes` | Ajustes de existencia: `fecha`, `sku`, `cantidad` (con signo), `tipo` (conteo / merma / muestra / correccion), `motivo`, `lote` (en merma o muestra de una botella, su código) |

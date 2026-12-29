@@ -102,10 +102,10 @@ function PesoCorte_({ db, cfg, recargar, ir }) {
       ${reporte ? html`<div class="corte-leido">
         <p class="nota"><b>${periodo(reporte)}</b></p>
         <${Chips} items=${[{ v: cuentan.length, t: 'bebidas que se descuentan' }, { v: faltan.length, t: 'sin configurar', c: faltan.length ? 'ambar' : '' }, { v: fuera.length, t: 'licores sin botella en barra' }]} />
-        ${faltan.length ? html`<div class="aviso ambar">Antes de guardar, pon su receta o quita las bebidas vendidas que faltan. Solo se hace una vez. ${db.sucursal ? 'Pídeselo a un administrador.' : html`<button class="enlace" onClick=${() => ir('peso-items')}>Configurarlas juntas en Items de Wansoft</button>`}</div>
-          <div class="pegar-lista">${faltan.map((x) => html`<div class="corte-linea" key=${x.clave}><span>${x.nombre} <small class="tenue">${x.grupo || ''}</small></span><span>${n1(x.cantidad)}</span>${db.sucursal ? null : html`<button class="btn mini sec" onClick=${() => setEditar(x)}>Configurar</button>`}</div>`)}</div>` : null}
+        ${faltan.length ? html`<div class="aviso ambar">Antes de guardar, pon su receta o quita las bebidas vendidas que faltan. Solo se hace una vez. <button class="enlace" onClick=${() => ir('peso-items')}>Configurarlas juntas en Items de Wansoft</button></div>
+          <div class="pegar-lista">${faltan.map((x) => html`<div class="corte-linea" key=${x.clave}><span>${x.nombre} <small class="tenue">${x.grupo || ''}</small></span><span>${n1(x.cantidad)}</span><button class="btn mini sec" onClick=${() => setEditar(x)}>Configurar</button></div>`)}</div>` : null}
         ${cuentan.length ? html`<details class="corte-det"><summary>Bebidas que se descuentan (${cuentan.length})</summary>
-          ${cuentan.map((x) => html`<div class="corte-linea" key=${x.clave}><span>${x.nombre}</span><span>${n1(x.cantidad)}</span>${db.sucursal ? null : html`<button class="enlace" onClick=${() => setEditar(x)}>Receta</button>`}</div>`)}</details>` : null}
+          ${cuentan.map((x) => html`<div class="corte-linea" key=${x.clave}><span>${x.nombre}</span><span>${n1(x.cantidad)}</span><button class="enlace" onClick=${() => setEditar(x)}>Receta</button></div>`)}</details>` : null}
         ${fuera.length ? html`<details class="corte-det"><summary>Licores vendidos sin botella en barra (${fuera.length})</summary>
           ${fuera.map((x) => html`<div class="corte-linea" key=${x.sku}><span>${x.producto}</span><span>${n1(x.ml)} ml</span></div>`)}<p class="nota">No se comparan contra ningún peso. Para controlarlos, da de alta sus botellas.</p></details>` : null}
       </div>` : null}
