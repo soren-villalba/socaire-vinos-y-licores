@@ -22,7 +22,7 @@ function AbrirSemana({ db, api, recargar, elegir }) {
   return html`${op.map((l) => html`<button class=${'btn' + (abiertas ? ' sec' : '')} onClick=${() => abrir(l)}>Abrir semana del ${nombreSemana(l)}</button>`)}`;
 }
 
-function Detalle({ f, db, api, semana, recargar, onCerrar }) {
+function Detalle({ f, db, api, semana, calc, recargar, onCerrar }) {
   const i = f.insumo, [ini, setIni] = useState(f.inicial), abierta = semana.estado === 'abierta';
   const partes = useMemo(() => {
     if (!abierta) return [];
@@ -34,13 +34,13 @@ function Detalle({ f, db, api, semana, recargar, onCerrar }) {
   const usa = f.teorico !== null && f.existencia !== null;
   const guardar = (v) => intentar(async () => { await api.guardarConteo(db.cocina.id, semana.id, i.id, { inicial: v }); await recargar(); onCerrar(); }, 'Inicial corregido');
   return html`<${Modal} titulo=${i.nombre} onCerrar=${onCerrar} ancho="600px">
-    <p><${Estado} e=${f.estado} /> ${f.corregido ? html`<span class="badge ambar">Inicial corregido: el cierre anterior fue ${cant(f.cadena, i.unidad)}</span>` : null}</p>
+    <p>${calc ? html`<${Estado} e=${f.estado} />` : null} ${f.corregido ? html`<span class="badge ambar">Inicial corregido: el cierre anterior fue ${cant(f.cadena, i.unidad)}</span>` : null}</p>
     <${L} t="Inicial" v=${cant(f.inicial, i.unidad)} /><${L} t="+ Entradas" v=${cant(f.entrada, i.unidad)} /><${L} t="− Merma" v=${cant(f.merma, i.unidad)} />
     ${f.cocido || f.crudos ? html`<${L} t=${db.cocina.cocido_existe ? 'Cocido y crudo (cuenta como existencia)' : '− Cocido y crudo'} v=${cant((f.cocido || 0) + (f.crudos || 0), i.unidad)} />` : null}
-    <${L} t="− Vendido según recetas" v=${f.venta === null ? '—' : cant(f.venta / i.factor, i.unidad)} />
-    <${L} c="fuerte" t="Debería quedar" v=${cant(f.teorico, i.unidad)} /><${L} c="fuerte" t="Se contó" v=${cant(f.existencia, i.unidad)} />
-    ${usa ? html`<${L} c="fuerte" t="Diferencia" v=${`${signoCant(f.dif, i.unidad)}${f.pct !== null ? ` (${fmt.pct(f.pct)})` : ''}`} /><${L} t="En dinero" v=${f.costo === null ? 'Sin precio capturado' : pesos(round(Math.abs(f.dif || 0) * f.costo, 2)) + ` (a ${pesos(f.costo)} por ${uni(i.unidad)})`} />` : null}
-    ${partes.length ? html`<h3 class="sec-t">En qué se vendió</h3><${Tabla} filas=${partes} maxFilas=${15} cols=${[{ k: 'nombre', t: 'Platillo', principal: true }, { k: 'vendidos', t: 'Vendidos', f: 'cant' }, { k: 'cada', t: 'Cada uno', cls: 'der', sort: false }, { k: 'total', t: 'Total', cls: 'der', f: (v) => cant(v, i.unidad) }]} />` : null}
+    ${calc ? html`<${L} t="− Vendido según recetas" v=${f.venta === null ? '—' : cant(f.venta / i.factor, i.unidad)} /><${L} c="fuerte" t="Debería quedar" v=${cant(f.teorico, i.unidad)} />` : null}
+    <${L} c="fuerte" t="Se contó" v=${cant(f.existencia, i.unidad)} />
+    ${calc && usa ? html`<${L} c="fuerte" t="Diferencia" v=${`${signoCant(f.dif, i.unidad)}${f.pct !== null ? ` (${fmt.pct(f.pct)})` : ''}`} /><${L} t="En dinero" v=${f.costo === null ? 'Sin precio capturado' : pesos(round(Math.abs(f.dif || 0) * f.costo, 2)) + ` (a ${pesos(f.costo)} por ${uni(i.unidad)})`} />` : null}
+    ${calc && partes.length ? html`<h3 class="sec-t">En qué se vendió</h3><${Tabla} filas=${partes} maxFilas=${15} cols=${[{ k: 'nombre', t: 'Platillo', principal: true }, { k: 'vendidos', t: 'Vendidos', f: 'cant' }, { k: 'cada', t: 'Cada uno', cls: 'der', sort: false }, { k: 'total', t: 'Total', cls: 'der', f: (v) => cant(v, i.unidad) }]} />` : null}
     ${abierta ? html`<details class="corregir"><summary class="enlace">Corregir el inicial</summary><div class="fila-corr"><${Campo} t=${`Inicial (${uni(i.unidad)})`}><${NumInput} value=${ini} onInput=${setIni} /><//>
       <button class="btn sec" disabled=${ini === null || ini < 0} onClick=${() => guardar(ini)}>Guardar inicial</button>${f.corregido ? html`<button class="btn sec" onClick=${() => guardar(null)}>Volver al cierre anterior</button>` : null}</div></details>` : null}
   <//>`;
@@ -70,13 +70,22 @@ function Reabrir({ api, semana, recargar, onCerrar }) {
     <div class="barra-accion"><button class="btn">Reabrir</button><button type="button" class="btn sec" onClick=${onCerrar}>Cancelar</button></div></form><//>`;
 }
 
+// El switch solo cambia lo que se muestra en este dispositivo; no toca ningún dato ni los permisos.
+const CLAVE_CALC = 'coc_ver_calculado';
+const leerCalc = () => { try { return localStorage.getItem(CLAVE_CALC) !== 'no'; } catch { return true; } };
+
 export function Semana({ db, api, semana: s, elegir, recargar, ir }) {
-  const [ver, setVer] = useState(null), [modal, setModal] = useState(null), [f, setF] = useState('todos');
+  const [ver, setVer] = useState(null), [modal, setModal] = useState(null), [f, setF] = useState('todos'), [calc, setCalc] = useState(leerCalc);
   const ev = useMemo(() => (s ? evaluarSemana(db, s) : null), [db, s]);
   if (!s) return html`<${Cab} titulo="Semana" sub="Una semana va de lunes a domingo." /><div class="tarjeta"><p>Todavía no hay semanas. ${db.insumos.length ? 'Abre la primera: el operador contará lo que hay al empezar.' : html`Primero da de alta tus <a href="#/insumos">insumos</a>, o <a href="#/config">importa el Excel de cocina</a>.`}</p>
     ${db.insumos.length ? html`<${AbrirSemana} ...${{ db, api, recargar, elegir }} />` : null}</div>`;
   const t = totales(ev.filas), abierta = s.estado === 'abierta', contados = ev.filas.filter((x) => x.final !== null).length;
-  const filas = ev.filas.filter((x) => f === 'todos' || (f === 'pend' ? !['OK', 'FALTANTE', 'SOBRANTE', 'SIN CONTROL'].includes(x.estado) : x.estado === f));
+  const es = (x, v) => (v === 'pend' ? !['OK', 'FALTANTE', 'SOBRANTE', 'SIN CONTROL'].includes(x.estado) : x.estado === v);
+  const opciones = [['FALTANTE', 'Faltantes'], ['SOBRANTE', 'Sobrantes'], ['OK', 'En tolerancia'], ['pend', 'Incompletos']].map(([v, tt]) => ({ v, n: ev.filas.filter((x) => es(x, v)).length, tt })).filter((o) => o.n || o.v === f).map((o) => ({ v: o.v, t: `${o.tt} (${o.n})` }));
+  const filas = ev.filas.filter((x) => !calc || f === 'todos' || es(x, f));
+  const cambiarCalc = () => { const v = !calc; setCalc(v); setF('todos'); try { localStorage.setItem(CLAVE_CALC, v ? 'si' : 'no'); } catch { /* sin almacenamiento: dura mientras la pantalla está abierta */ } };
+  const dinero = (x) => (x.estado === 'FALTANTE' ? x.$faltante : x.estado === 'SOBRANTE' ? x.$sobrante : null);
+  const col = (k, tt, c) => ({ k, t: tt, cls: 'der ' + (c || ''), f: (v) => cant(v) });
   const fila = ver && ev.filas.find((x) => x.insumo_id === ver);
   const paso = (n, t1, listo, txt, r) => html`<button class=${'paso' + (listo ? '' : ' alerta')} onClick=${() => ir(r)}><span class="n">${n}</span><span class="t">${t1}</span><span class="c">${txt}</span><span class="ir">›</span></button>`;
   return html`<${Cab} titulo="Semana" sub="Lo que debería quedar según las ventas contra lo que se contó." ayuda="Debería quedar = inicial + entradas − merma − lo vendido según las recetas. La diferencia se compara con lo que hubo en la semana (inicial + entradas); si pasa de la tolerancia del insumo es faltante o sobrante.">
@@ -89,16 +98,17 @@ export function Semana({ db, api, semana: s, elegir, recargar, ir }) {
       ${paso(3, 'Ventas de Wansoft', ev.ventasCapturadas && !ev.sinReceta.length, !ev.ventasCapturadas ? 'Sin cargar' : ev.sinReceta.length ? `${plural(ev.sinReceta.length, 'platillo')} por decidir` : 'Completas', 'ventas')}</div>
       <div class="barra-accion"><button class="btn" onClick=${() => setModal('cerrar')}>Cerrar semana…</button>
         ${s.entregado_en ? html`<button class="btn sec" onClick=${() => intentar(async () => { await api.devolver(s.id); await recargar(); }, 'El operador ya puede corregir')}>Devolver conteo al operador</button>` : null}</div>` : null}
-    <${Chips} items=${[{ v: t.pctOk === null ? '—' : fmt.pct(t.pctOk, 0), t: 'en tolerancia' }, { v: t.faltantes, t: 'faltantes', c: t.faltantes ? 'rojo' : '', onClick: () => setF('FALTANTE') }, { v: t.sobrantes, t: 'sobrantes', c: t.sobrantes ? 'ambar' : '', onClick: () => setF('SOBRANTE') },
-      { v: pesos0(t.$faltante), t: t.sinPrecio ? `faltante (${t.sinPrecio} sin precio)` : 'faltante' }, { v: pesos0(t.$merma), t: 'merma' }]} />
-    <${Filtro} valor=${f} onCambio=${setF} opciones=${[{ v: 'todos', t: 'Todos' }, { v: 'FALTANTE', t: 'Faltantes' }, { v: 'SOBRANTE', t: 'Sobrantes' }, { v: 'OK', t: 'En tolerancia' }, { v: 'pend', t: 'Incompletos' }]} />
-    <${Tabla} filas=${filas} clave=${(x) => x.insumo_id} onFila=${(x) => setVer(x.insumo_id)} vacio="Ningún insumo con ese filtro." cols=${[
-      { k: 'n', t: 'Insumo', principal: true, v: (x) => x.insumo.nombre }, { k: 'u', t: 'Unidad', v: (x) => uni(x.insumo.unidad) },
-      ...[['inicial', 'Inicial'], ['entrada', 'Entradas'], ['merma', 'Merma'], ['venta', 'Vendido'], ['teorico', 'Debería'], ['existencia', 'Contado']].map(([k, tt]) => ({ k, t: tt, cls: 'der', f: (v) => cant(v) })),
-      { k: 'dif', t: 'Diferencia', cls: 'der fuerte', f: (v) => signoCant(v), color: (x) => (x.estado === 'FALTANTE' ? 'neg' : '') }, { k: 'pct', t: '%', cls: 'der', f: (v) => (v === null ? '—' : fmt.pct(v)) },
-      { k: '$', t: 'En dinero', cls: 'der', v: (x) => (x.estado === 'FALTANTE' ? x.$faltante : x.estado === 'SOBRANTE' ? x.$sobrante : null), f: (v) => pesos(v) }, { k: 'estado', t: 'Estado', f: (v) => html`<${Estado} e=${v} />` }]} />
+    ${calc ? html`<div class="sem-chips"><${Chips} items=${[{ v: pesos0(t.$faltante), t: t.sinPrecio ? `faltante (${t.sinPrecio} sin precio)` : 'faltante', c: t.$faltante ? 'rojo' : '' }, { v: pesos0(t.$merma), t: 'merma' }, { v: t.pctOk === null ? '—' : fmt.pct(t.pctOk, 0), t: 'en tolerancia' }]} /></div>` : null}
+    <div class="sem-barra">${calc ? html`<${Filtro} valor=${f} onCambio=${setF} opciones=${[{ v: 'todos', t: 'Todos' }, ...opciones]} />` : html`<span class="nota">Solo lo capturado.</span>`}
+      <button type="button" class="tema-switch sem-switch" role="switch" aria-checked=${calc} onClick=${cambiarCalc}><span>Ver lo calculado</span><span class="pista" aria-hidden="true"><span class="perilla"></span></span></button></div>
+    <div class=${'tabla-sem' + (calc ? ' calc' : '')}><${Tabla} key=${calc} filas=${filas} clave=${(x) => x.insumo_id} onFila=${(x) => setVer(x.insumo_id)} vacio="Ningún insumo con ese filtro." cols=${[
+      { k: 'n', t: 'Insumo', principal: true, v: (x) => x.insumo.nombre, f: (v, x) => html`<span>${v} <small>${uni(x.insumo.unidad)}</small></span>` },
+      col('inicial', 'Inicial', 'base'), col('entrada', 'Entradas', 'base'), col('merma', 'Merma', 'base'),
+      ...(calc ? [col('venta', 'Vendido', 'base'), col('teorico', 'Debería')] : []), col('existencia', 'Contado'),
+      ...(calc ? [{ k: 'dif', t: 'Diferencia', cls: 'der fuerte', color: (x) => (x.estado === 'FALTANTE' ? 'neg' : ''), f: (v, x) => html`<span>${signoCant(v)}${x.pct === null ? null : html`<small>${fmt.pct(x.pct)}</small>`}</span>` },
+        { k: '$', t: 'Resultado', cls: 'der res', v: dinero, f: (v, x) => html`<span>${x.estado === 'OK' ? html`<small>En tolerancia</small>` : html`<${Estado} e=${x.estado} />`}${v === null ? null : html`<small>${pesos0(v)}</small>`}</span>` }] : [])]} /></div>
     ${!abierta && s.origen !== 'excel' && !db.semanas.some((x) => x.estado === 'cerrada' && x.lunes > s.lunes) ? html`<div class="barra-accion"><button class="btn sec" onClick=${() => setModal('reabrir')}>Reabrir semana…</button></div>` : null}
-    ${fila ? html`<${Detalle} key=${ver} f=${fila} ...${{ db, api, semana: s, recargar }} onCerrar=${() => setVer(null)} />` : null}
+    ${fila ? html`<${Detalle} key=${ver} f=${fila} ...${{ db, api, semana: s, calc, recargar }} onCerrar=${() => setVer(null)} />` : null}
     ${modal === 'cerrar' ? html`<${Cerrar} ...${{ db, api, semana: s, ev, recargar }} onCerrar=${() => setModal(null)} />` : modal === 'reabrir' ? html`<${Reabrir} ...${{ api, semana: s, recargar }} onCerrar=${() => setModal(null)} />` : null}`;
 }
 

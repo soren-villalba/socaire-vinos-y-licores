@@ -16,6 +16,14 @@
 .tit-linea { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px 16px; flex-wrap: wrap; }
 .filtros-linea > .check { min-height: 38px; align-items: center; margin: 0; }
 
+/* Semana */
+.sem-barra { display: flex; justify-content: space-between; align-items: center; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 12px; }
+.sem-barra .filtro, .sem-barra .nota { margin: 0; } .sem-switch { width: auto; margin: 0; } .sem-switch > span:first-of-type { flex: 0 1 auto; }
+.tabla-sem small { color: var(--txt2); font-weight: 400; font-size: 12px; } .tabla-sem td.principal { font-weight: 600; }
+.tabla-sem td.base { color: var(--txt2); } .tabla-sem td.neg small { color: inherit; }
+.tabla-sem td:not(.principal) small { display: block; } .tabla-sem .tabla th, .tabla-sem .tabla td { padding-left: 14px; padding-right: 14px; } .tabla-sem .tabla td { height: 50px; }
+@media (min-width: 861px) and (max-width: 1100px) { .tabla-sem.calc .tabla th, .tabla-sem.calc .tabla td { padding-left: 5px; padding-right: 5px; font-size: 12.5px; } .tabla-sem.calc .tabla th { font-size: 11px; } }
+
 /* Conteo */
 .conteo section { margin-bottom: 18px; } .conteo h3 { margin-bottom: 6px; }
 .cc-fila { display: flex; align-items: center; gap: 14px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--linea); border-left: 4px solid var(--linea); border-radius: var(--radio); margin-bottom: 6px; }
@@ -45,4 +53,15 @@ i.c-falt { background: var(--g-falt); } i.c-merma { background: var(--g-merma); 
   .form-mov { grid-template-columns: 1fr 1fr; } .form-mov > .campo:first-child, .form-mov > .campo:nth-child(4), .form-mov > .btn { grid-column: 1 / -1; } .form-mov > .btn { margin-top: 0; }
   .cc-fila { flex-wrap: wrap; padding: 10px 12px; } .cc { width: 100px; } .may-fila { grid-template-columns: 1fr auto; } .may-pista { grid-column: 1 / -1; grid-row: 2; }
   .rec-fila { grid-template-columns: 1fr 1fr 28px; } .rec-fila > .campo:first-child { grid-column: 1 / -1; } .rec-costo { grid-column: 1 / 3; text-align: left; } .sel-semana { min-width: 0; width: 100%; }
+  .sem-chips .chip { flex: 1 1 0; }
+  .sem-barra { flex-direction: column-reverse; align-items: stretch; } .sem-switch { justify-content: space-between; padding: 8px 2px; }
+  /* Cada insumo es una tarjeta: lo capturado en un renglón y el resultado en otro, con el título sobre el número */
+  .tabla-sem .tabla tr { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 6px; padding: 10px 12px; }
+  .tabla-sem.calc .tabla tr { grid-template-columns: repeat(12, 1fr); }
+  .tabla-sem .tabla td { display: block; height: auto; padding: 0; text-align: left; order: 1; }
+  .tabla-sem .tabla td::before { display: block; max-width: none; font-size: 11.5px; font-weight: 400; }
+  .tabla-sem .tabla td.principal { grid-column: 1 / -1; order: -1; } .tabla-sem .tabla td.principal::before, .tabla-sem .tabla td.res::before { display: none; }
+  .tabla-sem.calc .tabla td.principal { grid-column: 1 / 8; } .tabla-sem.calc .tabla td.res { grid-column: 8 / -1; order: -1; text-align: right; }
+  .tabla-sem.calc .tabla td.base { grid-column: span 3; } .tabla-sem.calc .tabla td { grid-column: span 4; }
+  .tabla-sem td.fuerte small { display: inline; margin-left: 6px; } .tabla-sem td.res small { display: inline; margin-left: 6px; }
 }
