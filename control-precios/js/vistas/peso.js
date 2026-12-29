@@ -62,6 +62,7 @@ function PesoAlta_({ db, cfg, recargar, ir }) {
     const x = buscarCodigo(db, codigo);
     if (!x) {
       if (!pareceCodigoBarras(codigo)) return false; // no es un código: que la lista de productos atienda el Enter
+      if (db.sucursal) { toast('Ese código no está en el Catálogo. Pide a un administrador que lo dé de alta.', 'error'); return true; }
       abrirNuevo(codigo); toast('Ese código no está en el Catálogo: escribe el nombre para darlo de alta.');
       return true;
     }
@@ -132,15 +133,15 @@ function PesoAlta_({ db, cfg, recargar, ir }) {
             <input value=${nuevo.codigo} inputmode="numeric" onInput=${(e) => setN('codigo')(e.target.value.trim())} onKeyDown=${(e) => { if (e.key === 'Enter') e.preventDefault(); }} /><//>
           <button class="enlace" onClick=${otroProducto}>Cancelar y buscar en el Catálogo</button>
         ` : html`
-          <${Campo} t="Producto" ayuda="Escribe el nombre, o escanea la etiqueta Socaire o el código de fábrica y presiona Enter. Si no está en el Catálogo, elige Dar de alta como producto nuevo.">
-            <${SelProducto} productos=${db.productos} value=${sku} onChange=${(s) => { setSku(s); setUnidad(null); }} onCodigo=${escanear} onNuevo=${abrirNuevo} /><//>
-          ${!p ? html`<button class="enlace" onClick=${() => abrirNuevo('')}>El producto no está en el Catálogo</button>` : null}
+          <${Campo} t="Producto" ayuda=${`Escribe el nombre, o escanea la etiqueta Socaire o el código de fábrica y presiona Enter.${db.sucursal ? '' : ' Si no está en el Catálogo, elige Dar de alta como producto nuevo.'}`}>
+            <${SelProducto} productos=${db.productos} value=${sku} onChange=${(s) => { setSku(s); setUnidad(null); }} onCodigo=${escanear} onNuevo=${db.sucursal ? undefined : abrirNuevo} /><//>
+          ${!p && !db.sucursal ? html`<button class="enlace" onClick=${() => abrirNuevo('')}>El producto no está en el Catálogo</button>` : null}
           ${unidad ? html`<p class="nota">Botella con código único <span class="mono">${unidad.serie}</span>: el alta y los pesajes quedan también en su historial.</p>` : null}
         `}
         ${p ? html`<dl class="resumen">
           <dt>Categoría</dt><dd>${p.categoria}</dd>
           <dt>Presentación</dt><dd>${p.presentacion_ml ? `${fmt.num(p.presentacion_ml)} ml` : 'sin dato'}</dd>
-          <dt>Densidad</dt><dd>${densidad ? `${fmt.num(densidad, 2)} g/ml` : nuevo ? 'falta' : html`<button class="enlace" onClick=${() => ir('config')}>Falta: agrégala en Configuración</button>`}</dd>
+          <dt>Densidad</dt><dd>${densidad ? `${fmt.num(densidad, 2)} g/ml` : nuevo ? 'falta' : db.sucursal ? 'Falta: avisa a un administrador' : html`<button class="enlace" onClick=${() => ir('config')}>Falta: agrégala en Configuración</button>`}</dd>
           ${taraRef ? html`<dt>Vidrio de otras botellas</dt><dd>${g(taraRef)}</dd>` : null}
         </dl>` : null}
         <${CampoUbicacion} db=${db} value=${ub} onChange=${setUb} t="Barra / ubicación" />
@@ -148,7 +149,7 @@ function PesoAlta_({ db, cfg, recargar, ir }) {
       <div class="tarjeta"><h3>Pesaje inicial</h3>
         <div class="rejilla2">
           <div ref=${refPeso}><${Campo} t="Peso en báscula (g)" ayuda="Botella llena y cerrada, con tapa."><${NumInput} value=${peso} onInput=${setPeso} placeholder="ej. 1100" /><//></div>
-          <${Campo} t="Tamaño del shot (ml)" ayuda=${`Por defecto ${fmt.num(shotCfg(cfg))} ml (Configuración). Cámbialo si esta barra usa otro jigger o receta.`}><${NumInput} value=${shotMl} onInput=${setShotMl} /><//>
+          ${db.sucursal ? null : html`<${Campo} t="Tamaño del shot (ml)" ayuda=${`Por defecto ${fmt.num(shotCfg(cfg))} ml (Configuración). Cámbialo si esta barra usa otro jigger o receta.`}><${NumInput} value=${shotMl} onInput=${setShotMl} /><//>`}
         </div>
         <label class="check-linea"><input type="checkbox" checked=${sellada} onChange=${(e) => setSellada(e.target.checked)} />
           <span>Confirmo que la botella está <b>llena, cerrada y con su sello</b>. Una botella abierta no se puede dar de alta.</span></label>

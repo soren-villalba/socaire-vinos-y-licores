@@ -1,6 +1,7 @@
 // Acceso a la base (Supabase). demo.js ofrece las mismas funciones sin base. Los permisos los decide la base, no esta página.
 import { createClient } from './lib/supabase-2.45.4.js'; // propio y en un solo archivo: desde el CDN eran varios, encadenados
 import { SUPABASE_URL, SUPABASE_KEY } from '../../js/config.js';
+import { apiUsuarios, cambiarClavePropia } from '../../js/usuarios.js';
 
 const traducir = (e) => {
   const m = e.message || String(e);
@@ -65,13 +66,13 @@ export function abrirBase() {
       const abiertas = semanas.filter((s) => s.estado === 'abierta').map((s) => s.id), ultimas = semanas.slice(-4).map((s) => s.id);
       const deAbiertas = (q) => q.in('semana_id', abiertas);
       const vacio = Promise.resolve([]);
-      const [movimientos, conteos, ventas, precios, platillos, recetas, items, cierres, accesos] = await Promise.all([
+      const [movimientos, conteos, ventas, precios, platillos, recetas, items, cierres] = await Promise.all([
         abiertas.length ? leer('movimientos', c, ['id'], deAbiertas) : vacio,
         ultimas.length ? leer('conteos', c, ['semana_id', 'insumo_id'], (q) => q.in('semana_id', ultimas)) : vacio,
         admin && abiertas.length ? leer('ventas', c, ['semana_id', 'platillo_id'], deAbiertas) : vacio,
         ...(admin ? [leer('precios', c, ['insumo_id', 'desde']), leer('platillos', c, ['nombre', 'id']), leer('recetas', c, ['id']), leer('receta_items', c, ['receta_id', 'insumo_id']),
-          leer('cierres', c, ['semana_id', 'insumo_id']), leer('accesos', c, ['correo'])] : [vacio, vacio, vacio, vacio, vacio, vacio])]);
-      return conItems({ cocina, insumos, semanas, movimientos, conteos, ventas, precios, platillos, recetas, items, cierres, accesos });
+          leer('cierres', c, ['semana_id', 'insumo_id'])] : [vacio, vacio, vacio, vacio, vacio])]);
+      return conItems({ cocina, insumos, semanas, movimientos, conteos, ventas, precios, platillos, recetas, items, cierres });
     },
     bitacora: async (c) => ok(sb.from('coc_bitacora').select('*').eq('cocina_id', c).order('id', { ascending: false }).limit(200)),
     abrirSemana: (c, lunes) => rpc('coc_abrir_semana', { p_cocina: c, p_lunes: lunes }),
@@ -92,8 +93,8 @@ export function abrirBase() {
     guardarPrecio: (c, insumo_id, desde, costo) => ok(sb.from('coc_precios').upsert({ cocina_id: c, insumo_id, desde, costo }, { onConflict: 'insumo_id,desde' })),
     guardarCocina: (id, campos) => ok(sb.from('coc_cocinas').update(campos).eq('id', id)),
     nuevaCocina: (nombre) => rpc('coc_nueva_cocina', { p_nombre: nombre }),
-    guardarAcceso: (c, a) => ok(sb.from('coc_accesos').upsert({ ...a, cocina_id: c }, { onConflict: 'cocina_id,correo' })),
-    borrarAcceso: (c, correo) => ok(sb.from('coc_accesos').delete().eq('cocina_id', c).eq('correo', correo)),
+    usuarios: apiUsuarios(sb),
+    cambiarClave: (clave) => cambiarClavePropia(sb, clave),
     importar: (c, p) => rpc('coc_importar', { p_cocina: c, p }),
   };
 }

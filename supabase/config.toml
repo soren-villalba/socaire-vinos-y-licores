@@ -1,0 +1,3 @@
+# La función revisa por su cuenta quién la llama (cp_usr_puede), así que no usa la revisión de la plataforma.
+[functions.usuarios]
+verify_jwt = false

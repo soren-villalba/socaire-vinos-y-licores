@@ -1,6 +1,6 @@
 // Aplicación: inicio de sesión, carga de datos, menú y navegación.
 import { html, render, useState, useEffect, useMemo, Toasts, toast, Logo, Icono, Confirmaciones, TemaSwitch, Pestanas } from './ui.js';
-import { sb, cargar, esDueno, GRUPOS } from './datos.js';
+import { sb, cargar, miAcceso, enSucursal, GRUPOS } from './datos.js';
 import { calcularTodo, hoyISO } from './calc.js';
 import { Inicio, Tablero, ComprasDia, PreciosVenta } from './vistas/consulta.js';
 import { Captura } from './vistas/captura.js';
@@ -17,6 +17,10 @@ import { InvTraspasos } from './vistas/traspasos.js';
 import { PesoBotellas, PesoPesar, PesoAlta } from './vistas/peso.js';
 import { PesoCorte } from './vistas/peso-corte.js';
 import { WansoftItems, Recetas } from './vistas/wansoft.js';
+import { Usuarios, apiUsuarios, MiClave, cambiarClavePropia } from './usuarios.js';
+import { Sucursal } from './sucursal.js';
+
+const apiUsr = apiUsuarios(sb);
 
 const RUTAS = [
   { r: 'inicio', t: 'Hoy', i: 'inicio', V: Inicio },
@@ -50,6 +54,7 @@ const RUTAS = [
   { r: 'peso-items', t: 'Items de Wansoft', V: WansoftItems, padre: 'peso' },
   { r: 'peso-recetas', t: 'Recetas', V: Recetas, padre: 'peso' },
   { r: 'config', t: 'Configuración', i: 'ajustes', V: Config },
+  { r: 'usuarios', t: 'Usuarios', i: 'usuarios', V: () => html`<${Usuarios} api=${apiUsr} />` },
   { r: 'datos', t: 'Datos y respaldo', i: 'datos', V: Datos },
 ];
 // Secciones con pestañas: una sola entrada en el menú.
@@ -63,7 +68,7 @@ const MENU = [
   { g: 'Día', items: ['inicio', 'captura', 'decisiones'] },
   { g: 'Registros', items: ['ventas', 'cotizaciones', 'compras'] },
   { g: 'Almacén', items: ['inventario', 'peso'] },
-  { g: 'Más', items: ['analisis', 'productos', 'config', 'datos'] },
+  { g: 'Más', items: ['analisis', 'productos', 'usuarios', 'config', 'datos'] },
 ];
 const itemMenu = (k) => (SECCIONES[k] ? { r: k, t: SECCIONES[k].t, i: SECCIONES[k].i, href: SECCIONES[k].rutas[0] } : { ...RUTAS.find((x) => x.r === k), href: k });
 const BARRA_MOVIL = ['inicio', 'decisiones', 'ventas', 'cotizaciones'];
@@ -113,6 +118,7 @@ function App() {
   const [error, setError] = useState('');
   const [ruta, setRuta] = useState(rutaActual());
   const [menu, setMenu] = useState(false);
+  const [clave, setClave] = useState(false);
   const [accion, setAccion] = useState(null); // atajo para otra pantalla: { tipo: 'vender'|'cotizar', sku?, venta? }
   const [periodo, setPeriodoS] = useState(periodoInicial);
   const setPeriodo = (p) => { setPeriodoS(p); guardarLocal('cp_periodo', p); };
@@ -127,7 +133,7 @@ function App() {
     if (DEMO) {
       // Solo en esta computadora (localhost): datos de prueba sin entrar a la base. No guarda nada.
       setSesion({ user: { id: 'demo', email: 'demo (sin guardar)' } });
-      setAcceso(true);
+      setAcceso({ dueno: true, ubicaciones: [] });
       fetch('/__demo.json').then((r) => r.json()).then(setDb).catch((e) => setError(e.message));
       return;
     }
@@ -138,12 +144,12 @@ function App() {
 
   useEffect(() => {
     if (DEMO) return;
-    if (!sesion) { setDb(null); setAcceso(null); return; }
+    if (!sesion) { setDb(null); setAcceso(null); setError(''); enSucursal(null); return; }
     (async () => {
       try {
-        const ok = await esDueno();
-        setAcceso(ok);
-        if (ok) setDb(await cargar());
+        const a = await miAcceso();
+        setAcceso(a);
+        if (a.dueno) setDb(await cargar());
       } catch (e) { setError(e.message); }
     })();
   }, [sesion && sesion.user.id]);
@@ -160,8 +166,12 @@ function App() {
 
   if (sesion === undefined) return html`<div class="cargando">Cargando…</div>`;
   if (!sesion) return html`<${Login} />`;
-  if (acceso === false) return html`<div class="login"><div class="login-caja">
-    <h1>Sin acceso</h1><p>El usuario <b>${sesion.user.email}</b> no está registrado como dueño del control de precios.</p>
+  const meta = sesion.user.user_metadata || {}, guardarClave = (c) => cambiarClavePropia(sb, c);
+  if (acceso && (acceso.dueno || acceso.ubicaciones.length) && meta.cambiar_clave) return html`<${MiClave} correo=${sesion.user.email} guardar=${guardarClave} onSalir=${() => sb.auth.signOut()} />`;
+  if (acceso && !acceso.dueno && acceso.ubicaciones.length) return html`<${Sucursal} sesion=${sesion} ubicaciones=${acceso.ubicaciones} ruta=${ruta} />`;
+  if (acceso && !acceso.dueno) return html`<div class="login"><div class="login-caja">
+    <h1>Sin acceso</h1><p>El usuario <b>${sesion.user.email}</b> no tiene acceso a Barra. Pide a un administrador que lo agregue.</p>
+    <p><a href="cocina/">Ir a Inventario de cocina</a></p>
     <button class="btn sec ancho" onClick=${() => sb.auth.signOut()}>Salir</button></div></div>`;
   if (error) return html`<div class="cargando">No se pudieron leer los datos: ${error}<br /><button class="btn" onClick=${() => location.reload()}>Reintentar</button></div>`;
   if (!db || !calc) return html`<div class="cargando">Cargando datos…</div>`;
@@ -178,7 +188,7 @@ function App() {
       <nav>${MENU.map(({ g, items }) => html`<div class="grupo"><div class="grupo-t">${g}</div>
         ${items.map(itemMenu).map((x) => html`<a href=${'#/' + x.href} class=${x.r === enMenu ? 'on' : ''}><${Icono} n=${x.i} />${x.t}</a>`)}</div>`)}</nav>
       <${TemaSwitch} />
-      <div class="usuario"><small>${sesion.user.email}</small><button class="btn mini sec" title="Salir" onClick=${() => sb.auth.signOut()}><${Icono} n="salir" t=${15} />Salir</button></div>
+      <div class="usuario suc-usuario"><small>${sesion.user.email}</small><button class="btn mini sec" onClick=${() => setClave(true)}>Mi contraseña</button><button class="btn mini sec" title="Salir" onClick=${() => sb.auth.signOut()}><${Icono} n="salir" t=${15} />Salir</button></div>
     </aside>
     ${menu ? html`<div class="velo" onClick=${() => setMenu(false)}></div>` : null}
     <main class="contenido" id="contenido" tabIndex="-1"><${Buscador} db=${db} calc=${calc} recargar=${recargar} hacer=${hacer} />
@@ -188,6 +198,7 @@ function App() {
       ${BARRA_MOVIL.map((r) => { const x = itemMenu(r); return html`<a href=${'#/' + x.href} class=${enMenu === r ? 'on' : ''}><${Icono} n=${x.i} t=${21} /><small>${x.t.split(' ')[0]}</small></a>`; })}
       <button class=${menu ? 'on' : ''} onClick=${() => setMenu(!menu)}><${Icono} n="menu" t=${21} /><small>Más</small></button>
     </nav>
+    ${clave ? html`<${MiClave} correo=${sesion.user.email} guardar=${guardarClave} onListo=${() => setClave(false)} onCerrar=${() => setClave(false)} />` : null}
     <${Toasts} />
     <${Confirmaciones} />
   </div>`;

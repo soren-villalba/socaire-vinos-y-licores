@@ -1,0 +1,135 @@
+// Usuarios de Barra y Cocina: una sola pantalla para los dos sistemas, y el cambio de la contraseña propia.
+// Los permisos los decide la base (migraciones/2026-12-29_usuarios.sql). Las cuentas y contraseñas las crea la función
+// "usuarios" de Supabase (supabase/functions/usuarios), porque necesitan una llave que nunca debe llegar a la página.
+import { html, useState, useEffect, Cab, Tabla, Campo, Modal, intentar, toast, confirmar } from './ui.js';
+
+const falla = (m) => { throw new Error(m); };
+export function apiUsuarios(sb) {
+  const rpc = async (n, a) => {
+    const { data, error } = await sb.rpc(n, a);
+    if (error) falla(error.code === 'PGRST202' ? 'FALTA_BASE' : /jwt|token/i.test(error.message) ? 'Tu sesión venció. Sal y vuelve a entrar.' : /failed to fetch|network/i.test(error.message) ? 'Sin conexión: no se guardó.' : error.message);
+    return data;
+  };
+  const cuenta = async (cuerpo) => {
+    const { data, error } = await sb.functions.invoke('usuarios', { body: cuerpo });
+    if (!error) return data;
+    const r = error.context, x = r && typeof r.json === 'function' ? await r.json().catch(() => null) : null;
+    if (x && x.error) falla(x.error);
+    falla(r && r.status === 404 ? 'Falta instalar la función «usuarios» en Supabase. Mientras tanto no se pueden crear cuentas ni cambiar contraseñas desde aquí.' : 'No hubo respuesta de la función «usuarios» de Supabase. Revisa el internet o que esté instalada.');
+  };
+  return {
+    lista: () => rpc('cp_usr_lista'),
+    guardar: (p) => rpc('cp_usr_guardar', { p }),
+    crear: (correo, clave, nombre) => cuenta({ accion: 'crear', correo, clave, nombre }),
+    clave: (correo, clave) => cuenta({ accion: 'clave', correo, clave }),
+  };
+}
+export async function cambiarClavePropia(sb, clave) {
+  const { error } = await sb.auth.updateUser({ password: clave, data: { cambiar_clave: false } });
+  if (error) falla(/different|same/i.test(error.message) ? 'Elige una contraseña distinta a la actual.' : /reauth|recent/i.test(error.message) ? 'Por seguridad, sal, vuelve a entrar e inténtalo otra vez.' : /weak|password/i.test(error.message) ? 'Esa contraseña es muy fácil: usa una más larga.' : error.message);
+}
+
+/** Contraseña temporal fácil de dictar: sin letras ni números que se confundan. */
+export function claveTemporal() {
+  const abc = 'abcdefghjkmnpqrstuvwxyz23456789', n = crypto.getRandomValues(new Uint32Array(12));
+  return [...n].map((x) => abc[x % abc.length]).join('').replace(/(.{4})(?=.)/g, '$1-');
+}
+
+/** Contraseña propia. obligatorio: primer ingreso con una contraseña temporal. */
+export function MiClave({ correo, guardar, onListo, onCerrar, onSalir }) {
+  const [a, setA] = useState(''), [b, setB] = useState(''), [error, setError] = useState(''), [ocupado, setOcupado] = useState(false);
+  const enviar = async (e) => {
+    e.preventDefault();
+    if (a.length < 8) return setError('Usa al menos 8 caracteres.');
+    if (a !== b) return setError('Las dos contraseñas no son iguales.');
+    setOcupado(true); setError('');
+    try { await guardar(a); toast('Contraseña guardada'); onListo && onListo(); } catch (x) { setError(x.message); }
+    setOcupado(false);
+  };
+  const forma = html`<form onSubmit=${enviar}><input type="email" autocomplete="username" value=${correo} readonly hidden />
+    <${Campo} t="Contraseña nueva" ayuda="Al menos 8 caracteres."><input type="password" autocomplete="new-password" value=${a} onInput=${(e) => setA(e.target.value)} required /><//>
+    <${Campo} t="Escríbela otra vez"><input type="password" autocomplete="new-password" value=${b} onInput=${(e) => setB(e.target.value)} required /><//>
+    ${error ? html`<div class="aviso rojo">${error}</div>` : null}
+    <div class="barra-accion"><button class="btn" disabled=${ocupado}>Guardar contraseña</button>${onCerrar ? html`<button type="button" class="btn sec" onClick=${onCerrar}>Cancelar</button>` : html`<button type="button" class="btn sec" onClick=${onSalir}>Salir</button>`}</div></form>`;
+  return onCerrar ? html`<${Modal} titulo="Mi contraseña" onCerrar=${onCerrar} ancho="420px">${forma}<//>`
+    : html`<div class="login"><div class="login-caja"><h1>Elige tu contraseña</h1><p class="sub">Entraste con una temporal. Cámbiala por una que solo tú sepas.</p>${forma}</div></div>`;
+}
+
+const VACIA = { correo: '', nombre: '', barra: null, ubicaciones: [], cocinas: [] };
+const ROL = { admin: 'Administrador', operador: 'Operador' };
+
+function Editor({ d, x, api, onCerrar, onGuardado, onEntrega, onClave, onQuitar }) {
+  const nueva = !x;
+  const [p, setP] = useState(() => ({ ...VACIA, ...x, ubicaciones: x ? x.ubicaciones : d.ubicaciones.length === 1 ? [d.ubicaciones[0].id] : [], cocinas: d.cocinas.map((c) => ({ id: c.id, rol: ((x && x.cocinas.find((y) => y.id === c.id)) || {}).rol || null })) }));
+  const [creada, setCreada] = useState(null), [ocupado, setOcupado] = useState(false);
+  const correo = p.correo.trim().toLowerCase();
+  const rolCocina = (id, rol) => setP({ ...p, cocinas: p.cocinas.map((c) => (c.id === id ? { id, rol } : c)) });
+  const guardar = async (e) => {
+    e.preventDefault();
+    if (nueva && d.personas.some((y) => y.correo === correo)) return toast('Esa persona ya está en la lista. Ábrela para cambiarla.', 'error');
+    if (p.barra === 'sucursal' && !p.ubicaciones.length) return toast('Elige al menos una sucursal de Barra.', 'error');
+    if (nueva && !p.barra && !p.cocinas.some((c) => c.rol)) return toast('Elige a qué puede entrar.', 'error');
+    setOcupado(true);
+    await intentar(async () => {
+      let clave = creada && creada.correo === correo ? creada.clave : null, existia = false;
+      if (!clave && (nueva || !x.cuenta)) {
+        const c = claveTemporal(), r = await api.crear(correo, c, p.nombre.trim());
+        if (r.ya_existia) existia = true; else { clave = c; setCreada({ correo, clave: c }); } // si algo falla después, no se pierde
+      }
+      const nuevo = await api.guardar({ correo, nombre: p.nombre, cocinas: p.cocinas, ...(d.barra ? { barra: p.barra, ubicaciones: p.barra === 'sucursal' ? p.ubicaciones : [] } : {}) });
+      onGuardado(nuevo);
+      if (clave) onEntrega({ correo, clave }); else toast(existia ? 'Acceso guardado. Ya tenía cuenta: entra con su contraseña de siempre.' : 'Cambios guardados');
+    });
+    setOcupado(false);
+  };
+  const boton = (on, t, f, off) => html`<button type="button" class=${'fbtn' + (on ? ' on' : '')} aria-pressed=${on} disabled=${off} onClick=${f}>${t}</button>`;
+  return html`<${Modal} titulo=${nueva ? 'Nueva persona' : x.nombre || x.correo} onCerrar=${onCerrar} ancho="560px"><form class="usr-forma" onSubmit=${guardar}>
+    <div class="rejilla2"><${Campo} t="Nombre"><input value=${p.nombre || ''} required onInput=${(e) => setP({ ...p, nombre: e.target.value })} /><//>
+      <${Campo} t="Correo"><input type="email" value=${p.correo} required disabled=${!nueva} onInput=${(e) => setP({ ...p, correo: e.target.value })} /><//></div>
+    ${d.barra ? html`<fieldset class="usr-sis"><legend>Barra</legend>
+      <div class="filtro">${[[null, 'No entra'], ['sucursal', 'Encargado de sucursal'], ['dueno', 'Administrador']].map(([v, t]) => boton(p.barra === v, t, () => setP({ ...p, barra: v }), p.yo && v !== 'dueno'))}</div>
+      ${p.barra === 'sucursal' ? html`<div class="usr-subs">${d.ubicaciones.map((u) => html`<label class="check"><input type="checkbox" checked=${p.ubicaciones.includes(u.id)} onChange=${(e) => setP({ ...p, ubicaciones: e.target.checked ? [...p.ubicaciones, u.id] : p.ubicaciones.filter((i) => i !== u.id) })} /> ${u.nombre}</label>`)}</div>
+        <p class="nota">Pesa botellas, cuenta y recibe traspasos de su sucursal. No ve costos, precios, clientes ni otras sucursales.</p>`
+      : p.barra === 'dueno' ? html`<p class="nota">Ve y cambia todo, en todas las sucursales.</p>` : null}</fieldset>` : null}
+    ${d.cocinas.length ? html`<fieldset class="usr-sis"><legend>Cocina</legend>${d.cocinas.map((c) => { const r = p.cocinas.find((y) => y.id === c.id).rol;
+      return html`<div class="usr-coc"><span>${c.nombre}</span><div class="filtro">${[[null, 'No entra'], ['operador', 'Operador'], ['admin', 'Administrador']].map(([v, t]) => boton(r === v, t, () => rolCocina(c.id, v), p.yo && r === 'admin' && v !== 'admin'))}</div></div>`; })}
+      <p class="nota">El operador solo captura: no ve ventas, recetas, precios ni cuánto debería quedar.</p></fieldset>` : null}
+    <div class="barra-accion"><button class="btn" disabled=${ocupado}>${ocupado ? 'Guardando…' : nueva ? 'Dar de alta' : 'Guardar'}</button><button type="button" class="btn sec" onClick=${onCerrar}>Cancelar</button>
+      ${x && !x.yo ? html`${x.cuenta && !x.otros ? html`<button type="button" class="btn sec" onClick=${onClave}>Contraseña nueva</button>` : null}<button type="button" class="btn peligro" onClick=${onQuitar}>Quitar acceso</button>` : null}</div>
+    ${x && x.otros ? html`<p class="nota">También entra a algo que tú no administras; por eso su contraseña solo la puede cambiar quien administre todo.</p>` : null}</form><//>`;
+}
+
+/** La contraseña temporal se enseña una sola vez, para pasársela a la persona. */
+function Entrega({ x, onCerrar }) {
+  const texto = `Correo: ${x.correo}\nContraseña temporal: ${x.clave}`;
+  const copiar = async () => { try { await navigator.clipboard.writeText(texto); toast('Copiado'); } catch { toast('No se pudo copiar: selecciónalo a mano.', 'error'); } };
+  return html`<${Modal} titulo="Pásale estos datos" onCerrar=${onCerrar} ancho="440px"><p class="nota">Al entrar, la página le pide elegir su propia contraseña. Esta temporal no se vuelve a mostrar.</p>
+    <dl class="resumen"><dt>Correo</dt><dd>${x.correo}</dd><dt>Contraseña temporal</dt><dd class="mono usr-clave">${x.clave}</dd></dl>
+    <div class="barra-accion"><button class="btn" onClick=${copiar}>Copiar</button><button class="btn sec" onClick=${onCerrar}>Listo</button></div><//>`;
+}
+
+export function Usuarios({ api, titulo = true }) {
+  const [d, setD] = useState(null), [falta, setFalta] = useState(''), [editar, setEditar] = useState(null), [entrega, setEntrega] = useState(null);
+  useEffect(() => { api.lista().then(setD, (e) => setFalta(e.message)); }, []);
+  const cab = titulo ? html`<${Cab} titulo="Usuarios" sub="Quién entra a Barra y a Cocina, y qué puede ver.">${d ? html`<button class="btn" onClick=${() => setEditar({})}>Nueva persona</button>` : null}<//>`
+    : d ? html`<div class="barra-accion usr-alta"><button class="btn" onClick=${() => setEditar({})}>Nueva persona</button></div>` : null;
+  if (falta) return html`<div>${cab}<div class="aviso ambar">${falta === 'FALTA_BASE' ? html`Falta preparar la base para esta pantalla. Hay que aplicar la actualización <span class="mono">migraciones/2026-12-29_usuarios.sql</span> en Supabase y recargar.` : falta}</div></div>`;
+  if (!d) return html`<div>${cab}<div class="vacio">Cargando…</div></div>`;
+  const nom = (xs, id) => (xs.find((y) => y.id === id) || {}).nombre;
+  const enBarra = (x) => (x.barra === 'dueno' ? 'Administrador' : x.barra === 'sucursal' ? x.ubicaciones.map((i) => nom(d.ubicaciones, i)).filter(Boolean).join(', ') : '');
+  const enCocina = (x) => x.cocinas.map((c) => `${nom(d.cocinas, c.id)}: ${ROL[c.rol].toLowerCase()}`).join(', ');
+  const clave = async (x) => {
+    if (!(await confirmar(`${x.nombre || x.correo} ya no podrá usar su contraseña actual. Te doy una temporal para que se la pases.`, { titulo: 'Contraseña nueva', ok: 'Crear contraseña' }))) return;
+    await intentar(async () => { const c = claveTemporal(); await api.clave(x.correo, c); setEditar(null); setEntrega({ correo: x.correo, clave: c }); });
+  };
+  const quitar = async (x) => {
+    if (!(await confirmar(`${x.nombre || x.correo} ya no podrá entrar a ${[d.barra && x.barra && 'Barra', x.cocinas.length && 'Cocina'].filter(Boolean).join(' ni a ')}. Lo que capturó se conserva.`, { titulo: 'Quitar acceso', ok: 'Quitar', peligro: true }))) return;
+    await intentar(async () => { setD(await api.guardar({ correo: x.correo, nombre: x.nombre, ...(d.barra ? { barra: null, ubicaciones: [] } : {}), cocinas: x.cocinas.map((c) => ({ id: c.id, rol: null })) })); setEditar(null); }, 'Acceso quitado');
+  };
+  const cols = [{ k: 'nombre', t: 'Persona', principal: true, v: (x) => x.nombre || x.correo, f: (v, x) => html`${v}${x.yo ? html` <small class="tenue">(tú)</small>` : null}` }, { k: 'correo', t: 'Correo' },
+    ...(d.barra ? [{ k: 'barra', t: 'Barra', v: enBarra }] : []), { k: 'cocinas', t: 'Cocina', v: enCocina },
+    { k: 'cuenta', t: 'Cuenta', f: (v) => (v ? 'Lista' : html`<span class="badge ambar">Sin crear</span>`) }];
+  return html`<div>${cab}<${Tabla} cols=${cols} filas=${d.personas} clave=${(x) => x.correo} onFila=${setEditar} />
+    ${editar ? html`<${Editor} key=${editar.correo || 'nueva'} d=${d} x=${editar.correo ? editar : null} api=${api} onCerrar=${() => setEditar(null)} onGuardado=${(n) => { setD(n); setEditar(null); }} onEntrega=${setEntrega} onClave=${() => clave(editar)} onQuitar=${() => quitar(editar)} />` : null}
+    ${entrega ? html`<${Entrega} x=${entrega} onCerrar=${() => setEntrega(null)} />` : null}</div>`;
+}
