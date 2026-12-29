@@ -2,6 +2,15 @@
 :root { --g-falt: #7b3fa8; --g-merma: #b8710a; }
 :root[data-theme="dark"] { --g-falt: #a56fd6; --g-merma: #b8801f; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --g-falt: #a56fd6; --g-merma: #b8801f; } }
+/* Esqueleto de carga */
+.esq i { display: block; border-radius: 8px; background: color-mix(in srgb, var(--txt) 9%, var(--panel)); animation: esq 1.3s ease-in-out infinite alternate; }
+@keyframes esq { from { opacity: 1; } to { opacity: .45; } }
+.esq-logo { height: 62px; margin: 6px 10px 26px; } .esq-nav { height: 15px; margin: 0 12px 18px; } .esq-nav:nth-child(3n) { width: 58%; }
+.esq-tit { width: 210px; height: 26px; margin-bottom: 10px; } .esq-sub { width: min(420px, 80%); height: 14px; margin-bottom: 22px; }
+.esq-chips { display: flex; gap: 10px; margin-bottom: 18px; } .esq-chips i { width: 104px; height: 58px; border-radius: var(--radio) !important; }
+.esq-tabla { background: var(--panel); border: 1px solid var(--linea); border-radius: var(--radio); }
+.esq-fila { display: grid; grid-template-columns: 2fr repeat(4, 1fr); gap: 24px; align-items: center; height: 50px; padding: 0 14px; border-bottom: 1px solid var(--linea); } .esq-fila:last-child { border: 0; } .esq-fila i { height: 14px; }
+@media (prefers-reduced-motion: reduce) { .esq i { animation: none; } }
 .demo-barra { display: flex; justify-content: space-between; align-items: center; gap: 8px 16px; flex-wrap: wrap; background: var(--marca-suave); border-radius: var(--radio); padding: 8px 14px; margin-bottom: 18px; font-size: 13px; }
 .demo-barra .fbtn { margin-left: 4px; }
 .nom-cocina { text-align: center; font-weight: 600; padding: 0 8px 8px; } .sel-cocina { padding: 0 8px 10px; }
@@ -88,4 +97,6 @@ i.c-falt { background: var(--g-falt); } i.c-merma { background: var(--g-merma); 
   .rejilla tbody tr.sep { display: block; background: none; border: 0; box-shadow: none; padding: 6px 2px 0; margin: 0 0 6px; } .rejilla tbody tr.sep th { display: block; background: none; border: 0; padding: 0; font-size: 14px; color: var(--txt); }
   .celda, .con-calc .celda { display: block; width: 100%; } .celda input { min-height: 44px; font-size: 16px; } .celda.fija, .con-calc .celda.fija { padding: 11px 0; }
   .app:has(.barra-pedido) .toasts { bottom: 190px; }
+  .esq-tabla { background: none; border: 0; } .esq-chips i { flex: 1; }
+  .esq-fila { grid-template-columns: repeat(4, 1fr); height: 104px; align-content: center; gap: 14px; background: var(--panel); border: 1px solid var(--linea) !important; border-radius: var(--radio); margin-bottom: 8px; } .esq-fila i:first-child { grid-column: 1 / -1; }
 }

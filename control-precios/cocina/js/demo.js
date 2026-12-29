@@ -70,7 +70,7 @@ export function abrirDemo() {
   return {
     demo: true, rolDemo: () => rol, cambiarRol: (r) => { rol = r; }, reiniciar: nueva,
     sesion: async () => ({ id: rol, email: yo() }), alCambiarSesion: () => () => {}, salir: async () => {},
-    cocinas: async () => [{ ...st.cocina, rol }],
+    async abrir() { const c = { ...st.cocina, rol }; return { cocinas: [c], datos: await this.cargar(c) }; },
     cargar: async (cocina) => {
       const d = copia({ ...st, cocina });
       if (rol !== 'admin') Object.assign(d, { ventas: [], precios: [], platillos: [], recetas: [], cierres: [], accesos: [] });
