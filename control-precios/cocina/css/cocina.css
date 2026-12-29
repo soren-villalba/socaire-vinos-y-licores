@@ -1,0 +1,91 @@
+/* Solo lo propio de Cocina; lo demás viene de ../../css/app.css */
+:root { --g-falt: #7b3fa8; --g-merma: #b8710a; }
+:root[data-theme="dark"] { --g-falt: #a56fd6; --g-merma: #b8801f; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --g-falt: #a56fd6; --g-merma: #b8801f; } }
+.demo-barra { display: flex; justify-content: space-between; align-items: center; gap: 8px 16px; flex-wrap: wrap; background: var(--marca-suave); border-radius: var(--radio); padding: 8px 14px; margin-bottom: 18px; font-size: 13px; }
+.demo-barra .fbtn { margin-left: 4px; }
+.nom-cocina { text-align: center; font-weight: 600; padding: 0 8px 8px; } .sel-cocina { padding: 0 8px 10px; }
+.oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.sel-semana { min-width: 250px; }
+.acciones { align-items: flex-end; }
+.form-mov { display: grid; grid-template-columns: 2fr 1fr 1fr 2fr auto; gap: 12px; align-items: start; }
+.form-mov > .btn { margin-top: 23px; }
+.fila-corr { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin: 10px 0; } .fila-corr .campo { flex: 0 1 280px; }
+.corregir { margin-top: 16px; } summary.enlace { cursor: pointer; }
+.pasos { margin-bottom: 4px; }
+.tit-linea { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px 16px; flex-wrap: wrap; }
+.filtros-linea > .check { min-height: 38px; align-items: center; margin: 0; }
+
+/* Semana */
+.sem-barra { display: flex; justify-content: space-between; align-items: center; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 12px; }
+.sem-barra .filtro, .sem-barra .nota { margin: 0; } .sem-switch { width: auto; margin: 0; } .sem-switch > span:first-of-type { flex: 0 1 auto; }
+.tabla-sem small { color: var(--txt2); font-weight: 400; font-size: 12px; } .tabla-sem td.principal { font-weight: 600; }
+.tabla-sem td.base { color: var(--txt2); } .tabla-sem td.neg small { color: inherit; }
+.tabla-sem td:not(.principal) small { display: block; } .tabla-sem .tabla th, .tabla-sem .tabla td { padding-left: 14px; padding-right: 14px; } .tabla-sem .tabla td { height: 50px; }
+@media (min-width: 861px) and (max-width: 1100px) { .tabla-sem.calc .tabla th, .tabla-sem.calc .tabla td { padding-left: 5px; padding-right: 5px; font-size: 12.5px; } .tabla-sem.calc .tabla th { font-size: 11px; } }
+
+/* Captura: cada celda es un bloque que se toca y se escribe */
+.sem-barra .buscar { flex: 0 1 260px; margin: 0; }
+.rejilla-wrap { max-height: 74vh; overflow: auto; }
+.rejilla { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+.rejilla thead th { position: sticky; top: 0; z-index: 1; background: var(--panel2); font-size: 11.5px; color: var(--txt2); text-align: right; padding: 9px 14px 9px 4px; border-bottom: 1px solid var(--linea); white-space: nowrap; }
+.rejilla thead th:first-child { text-align: left; padding-left: 14px; }
+.rejilla tbody th { text-align: left; font-weight: 400; padding: 6px 8px 6px 14px; min-width: 130px; } .rejilla tbody b { font-weight: 600; } .rejilla small { color: var(--txt2); font-size: 12px; }
+.rejilla tbody td { padding: 5px 4px; text-align: right; } .rejilla tbody tr:not(.sep) > * { border-bottom: 1px solid var(--linea); } .rejilla tbody:last-child tr:last-child > * { border-bottom: 0; }
+.rejilla .sep th { background: var(--panel2); font-size: 12px; font-weight: 700; color: var(--txt2); padding: 6px 14px; border-bottom: 1px solid var(--linea); }
+.rejilla .ambar-txt { font-size: 12px; max-width: 240px; }
+.celda { display: inline-block; width: 82px; } .celda input { width: 100%; min-height: 38px; padding: 6px 10px; text-align: right; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--txt) 6%, var(--panel)); border: 1px solid transparent; border-radius: 8px; color: var(--txt); }
+.celda input::placeholder { color: var(--txt2); font-weight: 400; font-style: italic; opacity: 1; } .celda input:hover { border-color: var(--borde-campo); } .celda input:focus { background: var(--panel); border-color: var(--marca2); }
+.celda.final input { border-color: var(--linea); } .hecha .celda.final input, .celda.ok input { border-color: var(--verde); } .celda.corregida input { border-color: var(--ambar); } .celda.mal input { border-color: var(--rojo); background: var(--rojo-bg); }
+.celda.fija { padding: 6px 10px; color: var(--txt2); } .celda.fija.final { color: var(--txt); font-weight: 600; }
+.rejilla td.calc { padding: 6px 10px 6px 4px; white-space: nowrap; } .rejilla td.fuerte { font-weight: 700; } .rejilla td.neg { color: var(--rojo); } .rejilla td.pri, .rejilla th.pri { border-left: 1px solid var(--linea); padding-left: 10px; }
+.con-calc .celda { width: 70px; } .con-calc .celda input { padding: 6px 8px; } .con-calc .celda.fija { padding: 6px 8px; } .con-calc thead th { padding-right: 11px; }
+@media (min-width: 861px) and (max-width: 1150px) { .celda { width: 66px; } .con-calc .celda { width: 58px; } .rejilla .celda input { padding: 6px; font-size: 13.5px; } .rejilla tbody th { min-width: 100px; } .rejilla thead th { font-size: 11px; padding-right: 9px; } .rejilla td.calc { padding-right: 6px; font-size: 12.5px; } }
+
+/* Los avisos no tapan el botón de entregar */
+.app:has(.barra-pedido) .toasts { bottom: 96px; }
+
+/* Recetas */
+.rec-fila { display: grid; grid-template-columns: 1fr 100px 84px 90px 28px; gap: 10px; align-items: end; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px dashed var(--linea); }
+.rec-nota { grid-column: 1 / -1; } .rec-costo { text-align: right; padding-bottom: 8px; } .rec-costo small { display: block; color: var(--txt2); font-size: 12px; }
+.rec-ver { font-weight: 500; } .tabla td.rec-lleva { white-space: normal; max-width: 420px; }
+
+/* Reporte */
+.may-fila { display: grid; grid-template-columns: minmax(150px, 230px) 1fr 84px; gap: 14px; align-items: center; width: 100%; padding: 7px 6px; border: 0; border-radius: 8px; background: none; font: inherit; color: var(--txt); text-align: left; cursor: pointer; }
+.may-fila:hover { background: var(--panel2); } .may-nom { font-weight: 600; } .may-nom small { display: block; font-weight: 400; color: var(--txt2); }
+.may-fila > b { text-align: right; font-variant-numeric: tabular-nums; } .may-barra { display: block; height: 16px; background: var(--g-falt); border-radius: 0 4px 4px 0; }
+.may-fila:hover .may-barra { filter: brightness(1.12); }
+.leyenda { display: flex; gap: 16px; font-size: 12.5px; color: var(--txt2); margin-bottom: 6px; } .leyenda i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+i.c-falt { background: var(--g-falt); } i.c-merma { background: var(--g-merma); }
+.grafica { position: relative; max-width: 860px; } .grafica svg { display: block; width: 100%; height: auto; } .grafica text { fill: var(--txt2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.grafica .eje { stroke: var(--linea); } .grafica path.c-falt { fill: var(--g-falt); } .grafica path.c-merma { fill: var(--g-merma); } .grafica .zona { fill: transparent; } .grafica .col { outline: none; } .grafica .col:hover .zona, .grafica .col:focus .zona { fill: var(--panel2); }
+.globo { position: absolute; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--linea); border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.18); padding: 8px 10px; font-size: 12.5px; pointer-events: none; white-space: nowrap; }
+.globo span { color: var(--txt2); } .globo i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: 3px; }
+
+@media (max-width: 860px) {
+  .form-mov { grid-template-columns: 1fr 1fr; } .form-mov > .campo:first-child, .form-mov > .campo:nth-child(4), .form-mov > .btn { grid-column: 1 / -1; } .form-mov > .btn { margin-top: 0; }
+  .may-fila { grid-template-columns: 1fr auto; } .may-pista { grid-column: 1 / -1; grid-row: 2; }
+  .rec-fila { grid-template-columns: 1fr 1fr 28px; } .rec-fila > .campo:first-child { grid-column: 1 / -1; } .rec-costo { grid-column: 1 / 3; text-align: left; } .sel-semana { min-width: 0; width: 100%; }
+  .sem-chips .chip { flex: 1 1 0; }
+  .sem-barra { flex-direction: column-reverse; align-items: stretch; } .sem-switch { justify-content: space-between; padding: 8px 2px; }
+  /* Cada insumo es una tarjeta: lo capturado en un renglón y el resultado en otro, con el título sobre el número */
+  .tabla-sem .tabla tr { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 6px; padding: 10px 12px; }
+  .tabla-sem.calc .tabla tr { grid-template-columns: repeat(12, 1fr); }
+  .tabla-sem .tabla td { display: block; height: auto; padding: 0; text-align: left; order: 1; }
+  .tabla-sem .tabla td::before { display: block; max-width: none; font-size: 11.5px; font-weight: 400; }
+  .tabla-sem .tabla td.principal { grid-column: 1 / -1; order: -1; } .tabla-sem .tabla td.principal::before, .tabla-sem .tabla td.res::before { display: none; }
+  .tabla-sem.calc .tabla td.principal { grid-column: 1 / 8; } .tabla-sem.calc .tabla td.res { grid-column: 8 / -1; order: -1; text-align: right; }
+  .tabla-sem.calc .tabla td.base { grid-column: span 3; } .tabla-sem.calc .tabla td { grid-column: span 4; }
+  .tabla-sem td.fuerte small { display: inline; margin-left: 6px; } .tabla-sem td.res small { display: inline; margin-left: 6px; }
+  .sem-barra .buscar { flex: none; }
+  /* En el celular cada insumo es una tarjeta con sus seis celdas */
+  .rejilla-wrap { max-height: none; overflow: visible; } .rejilla, .rejilla tbody { display: block; } .rejilla thead { display: none; }
+  .rejilla tbody tr { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: var(--panel); border: 1px solid var(--linea); border-radius: var(--radio); box-shadow: var(--sombra); padding: 10px 12px; margin-bottom: 8px; }
+  .rejilla.con-calc tbody tr { grid-template-columns: repeat(12, 1fr); } .rejilla.con-calc tbody td { grid-column: span 4; } .rejilla.con-calc tbody td.calc { grid-column: span 3; }
+  .rejilla tbody tr:not(.sep) > *, .rejilla tbody th, .rejilla tbody td { padding: 0; border: 0; } .rejilla tbody th { grid-column: 1 / -1; font-size: 15px; } .rejilla .ambar-txt { max-width: none; }
+  .rejilla.con-calc tbody th { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; } .rejilla.con-calc tbody th > div:not(.ambar-txt) { margin-left: auto; } .rejilla.con-calc .ambar-txt { width: 100%; }
+  .rejilla tbody td { text-align: left; } .rejilla tbody td::before { content: attr(data-l); display: block; font-size: 11.5px; color: var(--txt2); margin-bottom: 2px; }
+  .rejilla tbody tr.sep { display: block; background: none; border: 0; box-shadow: none; padding: 6px 2px 0; margin: 0 0 6px; } .rejilla tbody tr.sep th { display: block; background: none; border: 0; padding: 0; font-size: 14px; color: var(--txt); }
+  .celda, .con-calc .celda { display: block; width: 100%; } .celda input { min-height: 44px; font-size: 16px; } .celda.fija, .con-calc .celda.fija { padding: 11px 0; }
+  .app:has(.barra-pedido) .toasts { bottom: 190px; }
+}
