@@ -4,6 +4,7 @@ Reemplaza el Excel `Control_Precios_Vinos_Licores_v9` (control de precios, compr
 
 ## Estructura
 - `control-precios/` — la app: sitio estático sin build (Preact + htm desde CDN, módulos ES). Entrada `index.html`, lógica en `js/`, pantallas en `js/vistas/`, pruebas en `tests/`.
+- `control-precios/cocina/` — Inventario de cocina: otra página del mismo sitio (`/cocina/`), con su propio acceso y tablas `coc_`. Usa `js/ui.js`, `css/app.css` y `js/wansoft.js` de Barra.
 - `migraciones/` — SQL aplicado a la base real, en orden por fecha. Siempre aditivas.
 - `guia-de-uso/` — guía para el equipo y guion de inventario/códigos.
 - `migracion-supabase/` — guía y scripts para pasar todo lo `cp_` a un proyecto de Supabase propio (`GUIA.md`, `migrar.ps1`/`migrar.sh`, inventario, conteos y huellas, limpieza).
@@ -18,7 +19,7 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 
 ## Probar
 - Servidor: `node .claude/serve.mjs control-precios 5173` (o preview `control-precios`). Modo demo: `?demo` (no guarda).
-- Pruebas: `node control-precios/tests/<archivo>.test.mjs` (barras, bitacora, calc, pegado, peso, respaldo-*, salida, ubicaciones, wansoft). `importar` y `pdf` requieren un archivo como argumento (Excel v9 / PDF del proveedor).
+- Pruebas: `node control-precios/tests/<archivo>.test.mjs` (barras, bitacora, calc, cocina-calc, cocina-ventas, cocina-importar, pegado, peso, respaldo-*, salida, ubicaciones, wansoft). `importar` y `pdf` requieren un archivo como argumento (Excel v9 / PDF del proveedor).
 
 ## Convenciones de la app
 - Fórmulas espejo del Excel (`js/calc.js`). Única desviación aprobada: en `calcPreciosVenta`, un `precio_ref_con_iva` con `fecha_ref` posterior a la última venta manda sobre esa venta.
@@ -45,7 +46,16 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 - Con varias botellas del mismo SKU hay que pesarlas todas y los shots se reparten según lo que bajó cada una. No se guarda ningún pesaje mientras haya bebidas vendidas sin decidir o sin receta.
 - El repositorio es público: nunca subir reportes reales de Wansoft ni sus datos.
 
+## Inventario de cocina (2026-12-29)
+- Fórmulas espejo del Excel de cocina en `cocina/js/calc.js`: teórico = inicial + entradas − merma − (cocido + crudos) − ventas × receta; el % es sobre inicial + entradas. Semana de lunes a domingo; pertenece al mes en que termina.
+- Migración `migraciones/2026-12-29_cocina.sql`. Los permisos viven en la base: el operador NUNCA puede leer ventas, recetas, precios, cierres ni bitácora, ni por la API. No mostrarle nada que revele cuánto debería quedar.
+- Recetas y precios con fecha `desde` (lunes); nunca alcanzan una semana cerrada. Al cerrar se guarda la foto en `coc_cierres` y los reportes leen de ahí. Solo se reabre la última cerrada, con motivo.
+- Receta sin renglones = no lleva inventario; platillo sin ninguna versión = falta decidir. La clave del platillo es su nombre sin prefijo de canal.
+- Práctica sin base: `/cocina/?demo` (también en las vistas previas), en `cocina/js/demo.js`, que repite las reglas del SQL: si cambia una, cambiar la otra.
+- `cocina-importar.test.mjs` acepta el Excel real como argumento (con el paquete `xlsx`) y compara cada renglón. Ese archivo no se sube.
+
 ## Pendiente (por decisión del usuario: esperar)
+- Aplicar `migraciones/2026-12-29_cocina.sql` en la base real (sin ella, `/cocina/` solo funciona con `?demo`).
 - Aplicar `migraciones/2026-12-28_items_y_recetas_wansoft.sql` en la base real (sin ella, Items, Recetas y Pesar con reporte muestran un aviso).
 - Limpiar datos de prueba (`pruebas/limpiar_datos_de_prueba.sql`, o importar el Excel v9 real en Datos y respaldo).
 - Publicar en Netlify (`control-precios/netlify.toml` ya listo; carpeta a publicar: `control-precios`).

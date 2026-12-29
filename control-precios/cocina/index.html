@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#662d91" />
+  <script>
+    // Mismo tema que Barra (claro / oscuro) en este equipo.
+    try { var t = localStorage.getItem('cp_tema'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+    // Sin la diagonal final, las rutas relativas buscarían en la carpeta de Barra.
+    if (/\/cocina$/.test(location.pathname)) location.replace(location.pathname + '/' + location.search + location.hash);
+  </script>
+  <meta name="robots" content="noindex" />
+  <title>Inventario de cocina · Grupo 10 Roduc</title>
+  <link rel="icon" type="image/svg+xml" href="../img/icono.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&display=swap" />
+  <link rel="stylesheet" href="../css/app.css" />
+  <link rel="stylesheet" href="css/cocina.css" />
+</head>
+<body>
+  <div id="app"><div class="cargando">Cargando…</div></div>
+  <script>
+    setTimeout(function () { var c = document.querySelector('#app > .cargando'); if (c && c.textContent === 'Cargando…') c.textContent = 'No se pudo abrir. Revisa tu conexión a internet y recarga la página.'; }, 15000);
+  </script>
+  <noscript>Esta aplicación necesita JavaScript.</noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
