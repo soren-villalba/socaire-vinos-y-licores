@@ -1,7 +1,14 @@
 /* Solo lo propio de Cocina; lo demás viene de ../../css/app.css */
-:root { --g-falt: #7b3fa8; --g-merma: #b8710a; }
-:root[data-theme="dark"] { --g-falt: #a56fd6; --g-merma: #b8801f; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --g-falt: #a56fd6; --g-merma: #b8801f; } }
+/* Color propio de Cocina: terracota (Barra sigue en morado). La merma va en azul para no confundirse con el faltante */
+:root {
+  --fondo: #f9f6f3; --panel2: #fcfaf8; --txt: #261d17; --txt2: #6e6058; --linea: #e8dfd8; --marca: #9a4a1c; --marca2: #b1582a; --marca-suave: #f8ebe2;
+  --borde-campo: #94857a; --gris: #655a52; --gris-bg: #f0eae5; --g-falt: #b1582a; --g-merma: #177ea6;
+}
+:root[data-theme="dark"] { --fondo: #171310; --panel: #211b17; --panel2: #2a231d; --txt: #f4eeea; --txt2: #b5a79c; --linea: #3d332b; --marca: #f0b48c; --marca2: #e59d6c; --marca-suave: #3b2619; --sobre-marca: #24130a; --logo-gris: #5f544b; --borde-campo: #8a7a6e; --gris: #cabdb3; --gris-bg: #332a23; --g-falt: #d07a48; --g-merma: #3893bd; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fondo: #171310; --panel: #211b17; --panel2: #2a231d; --txt: #f4eeea; --txt2: #b5a79c; --linea: #3d332b; --marca: #f0b48c; --marca2: #e59d6c; --marca-suave: #3b2619; --sobre-marca: #24130a; --logo-gris: #5f544b; --borde-campo: #8a7a6e; --gris: #cabdb3; --gris-bg: #332a23; --g-falt: #d07a48; --g-merma: #3893bd; } }
+.logo-coc { display: block; max-width: 100%; height: auto; margin: 0 auto; } .logo-coc.oscuro { display: none; }
+:root[data-theme="dark"] .logo-coc { display: none; } :root[data-theme="dark"] .logo-coc.oscuro { display: block; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .logo-coc { display: none; } :root:not([data-theme="light"]) .logo-coc.oscuro { display: block; } }
 /* Esqueleto de carga */
 .esq i { display: block; border-radius: 8px; background: color-mix(in srgb, var(--txt) 9%, var(--panel)); animation: esq 1.3s ease-in-out infinite alternate; }
 @keyframes esq { from { opacity: 1; } to { opacity: .45; } }

@@ -2,7 +2,7 @@
 // Administrador: control por peso, existencias y conteo, traspasos y usuarios de su sucursal. Operador: solo captura.
 // La base entrega los datos ya filtrados y sin costos (cp_suc_cargar); no tienen permiso de leer ninguna tabla. Al operador
 // ni siquiera le manda existencias, pesajes ni ventas: no poner aquí nada que revele cuánto debería haber.
-import { html, useState, useEffect, useMemo, useRef, fmt, Toasts, toast, Logo, Icono, Confirmaciones, TemaSwitch, Pestanas, Tabla, Chips, Cab, Campo, NumInput, Modal, Filtro, intentar, confirmar } from './ui.js';
+import { html, useState, useEffect, useMemo, useRef, fmt, Toasts, toast, Logo, Icono, Confirmaciones, TemaSwitch, BotonPanel, Pestanas, Tabla, Chips, Cab, Campo, NumInput, Modal, Filtro, intentar, confirmar } from './ui.js';
 import { sb, rpc, enSucursal } from './datos.js';
 import { cuentaRecepcion, capturasDe } from './ubicaciones.js';
 import { codigoLegible } from './barras.js';
@@ -202,7 +202,7 @@ export function Sucursal({ sesion, ubicaciones, cocina, ruta }) {
   const cuenta = html`${cocina ? html`<a class="btn mini sec" href="cocina/">Ir a Cocina</a>` : null}<button class="btn mini sec" onClick=${() => setClave(true)}>Mi contraseña</button><button class="btn mini sec" onClick=${salir}><${Icono} n="salir" t=${15} />Salir</button>`;
   const selector = ubicaciones.length > 1 ? html`<label class="campo sel-cocina"><span>Sucursal</span><select value=${ub} onChange=${(e) => elegir(Number(e.target.value))}>${ubicaciones.map((u) => html`<option value=${u.id} selected=${u.id === ub}>${u.nombre}</option>`)}</select></label>` : null;
   return html`<div class="app"><button class="saltar" onClick=${() => document.getElementById('contenido').focus()}>Saltar al contenido</button>
-    <aside class="lateral" aria-label="Menú"><a class="marca" href=${'#/' + permitidas[0]}><${Logo} ancho=${188} /><small>${nombre}</small></a>${selector}
+    <aside class="lateral" aria-label="Menú"><${BotonPanel} /><a class="marca" href=${'#/' + permitidas[0]}><${Logo} ancho=${188} /><small>${nombre}</small></a>${selector}
       <nav><div class="grupo">${menu.map(([k, t, i, on]) => html`<a href=${'#/' + k} class=${on ? 'on' : ''}><${Icono} n=${i} />${t}</a>`)}</div></nav>
       <${TemaSwitch} /><div class="usuario suc-usuario"><small>${sesion.user.email}</small>${cuenta}</div></aside>
     <main class="contenido" id="contenido" tabIndex="-1"><div class="suc-movil">${selector || html`<b>${nombre}</b>`}<span>${cuenta}</span></div>

@@ -24,7 +24,8 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 
 ## Convenciones de la app
 - Fórmulas espejo del Excel (`js/calc.js`). Única desviación aprobada: en `calcPreciosVenta`, un `precio_ref_con_iva` con `fecha_ref` posterior a la última venta manda sobre esa venta.
-- Marca "Grupo 10 Roduc": morado `#662D91`, fuentes Montserrat (títulos) + Inter. UI simple, **sin emojis**, íconos de línea moderados (`Icono` en `ui.js`). Colores solo por variables CSS (claro/oscuro; el tema se guarda en localStorage `cp_tema`).
+- Cocina tiene su propio color (terracota `#9A4A1C`, elegido por Soren) y el logo Univector: variables en `cocina/css/cocina.css`, imágenes en `cocina/img/`. El panel izquierdo se oculta con `BotonPanel` (`ui.js`) en las dos apps y se recuerda en localStorage `cp_panel`.
+- Marca "Grupo 10 Roduc" (Barra): morado `#662D91`, fuentes Montserrat (títulos) + Inter. UI simple, **sin emojis**, íconos de línea moderados (`Icono` en `ui.js`). Colores solo por variables CSS (claro/oscuro; el tema se guarda en localStorage `cp_tema`).
 - Acciones con `<button class="enlace">`, nunca `<a onClick>` sin href. Un solo botón primario por zona (filas: `btn mini sec`). Secciones con `Pestanas`, filtros con `Filtro`, acciones raras en `MenuMas`. Borrar va separado a la derecha con foco en Cancelar. Nada de `confirm()`/`alert()`: usar `confirmar()` solo para borrar/deshacer; validaciones con toast. Textos largos en `Cab ayuda=` o `<Ayuda>`.
 - Flujo de compras: Captura del PDF del proveedor SOLO carga precios. Las compras se registran al "Generar pedido" en Decisiones (Por surtir, folio PED-AAAAMMDD) y se marcan Recibido en Compras.
 - Cambios grandes: dejar antes un punto de retorno (commit/tag), ya no copias en `_respaldos/`.

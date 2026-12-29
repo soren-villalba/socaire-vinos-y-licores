@@ -1,5 +1,5 @@
 // Aplicación: inicio de sesión, carga de datos, menú y navegación.
-import { html, render, useState, useEffect, useMemo, Toasts, toast, Logo, Icono, Confirmaciones, TemaSwitch, Pestanas } from './ui.js';
+import { html, render, useState, useEffect, useMemo, Toasts, toast, Logo, Icono, Confirmaciones, TemaSwitch, BotonPanel, Pestanas } from './ui.js';
 import { sb, cargar, miAcceso, enSucursal, GRUPOS } from './datos.js';
 import { calcularTodo, hoyISO } from './calc.js';
 import { Inicio, Tablero, ComprasDia, PreciosVenta } from './vistas/consulta.js';
@@ -183,7 +183,7 @@ function App() {
   const props = { db, calc, cfg: db.config, recargar, ir, periodo, setPeriodo, sub, accion, hacer, limpiarAccion: () => setAccion(null) };
   return html`<div class="app">
     <button class="saltar" onClick=${() => document.getElementById('contenido').focus()}>Saltar al contenido</button>
-    <aside class=${'lateral' + (menu ? ' abierto' : '')} aria-label="Menú">
+    <aside class=${'lateral' + (menu ? ' abierto' : '')} aria-label="Menú"><${BotonPanel} />
       <a class="marca" href="#/inicio"><${Logo} ancho=${188} /><small>Control de precios</small></a>
       <nav>${MENU.map(({ g, items }) => html`<div class="grupo"><div class="grupo-t">${g}</div>
         ${items.map(itemMenu).map((x) => html`<a href=${'#/' + x.href} class=${x.r === enMenu ? 'on' : ''}><${Icono} n=${x.i} />${x.t}</a>`)}</div>`)}</nav>
