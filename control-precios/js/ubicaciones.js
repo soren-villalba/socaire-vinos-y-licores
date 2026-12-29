@@ -136,6 +136,9 @@ export function resumenTraspasos(traspasos) {
   return r;
 }
 
+/** Lo que anotó el operador y falta revisar: Map(clave → captura). ubicacionId solo hace falta si vienen de varias. */
+export const capturasDe = (db, tipo, ubicacionId = null) => new Map((db.capturas || []).filter((c) => c.tipo === tipo && (!ubicacionId || !c.ubicacion_id || c.ubicacion_id === ubicacionId)).map((c) => [c.clave, c]));
+
 /** Une los renglones con su traspaso (como se hace con las cotizaciones). Modifica y regresa `traspasos`. */
 export function unirItems(traspasos, items) {
   const m = new Map();

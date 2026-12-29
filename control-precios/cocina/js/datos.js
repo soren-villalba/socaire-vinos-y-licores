@@ -51,6 +51,8 @@ export function abrirBase() {
     alCambiarSesion: (f) => { const { data } = sb.auth.onAuthStateChange((_e, s) => f(s?.user || null)); return () => data.subscription.unsubscribe(); },
     entrar: async (email, password) => { const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) throw new Error(/invalid/i.test(error.message) ? 'Correo o contraseña incorrectos.' : traducir(error)); },
     salir: () => sb.auth.signOut(),
+    /** ¿También tiene permiso en Barra? Solo para ofrecerle el enlace; si algo falla, no se ofrece. */
+    enBarra: async () => { const { data } = await sb.rpc('cp_mi_acceso'); return !!data && (data.dueno || data.ubicaciones.length > 0); },
     /** Al entrar: las cocinas de la persona y los datos de la preferida (o la primera). */
     async abrir(preferida) {
       const r = await deUna(preferida); if (r) return r;

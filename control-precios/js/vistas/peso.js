@@ -7,8 +7,9 @@ import { calcAlta, calcPesaje, baseDe, taraReferencia, densidadDe, resumenBotell
   skuNuevo, pareceCodigoBarras, validarProductoNuevo, PRESENTACIONES_ML } from '../peso.js';
 import { buscarCodigo } from './inventario.js';
 import { CampoUbicacion, useUbicacion, ubParaGuardar, nombreUbicacion } from './ubicacion-ui.js';
-import { hayVariasUbicaciones } from '../ubicaciones.js';
+import { hayVariasUbicaciones, capturasDe } from '../ubicaciones.js';
 
+export const ES_ETIQUETA = /^(\d{16})$/;
 const g = (v) => (typeof v === 'number' && Number.isFinite(v) ? `${fmt.num(v, Number.isInteger(v) ? 0 : 1)} g` : '');
 const shots = (v) => (typeof v === 'number' && Number.isFinite(v) ? fmt.num(v, Number.isInteger(v) ? 0 : 1) : '');
 const tolCfg = (cfg) => (Number.isFinite(cfg.peso_tolerancia) ? cfg.peso_tolerancia : TOLERANCIA);
@@ -60,6 +61,7 @@ function PesoAlta_({ db, cfg, recargar, ir }) {
 
   const escanear = (codigo) => {
     const x = buscarCodigo(db, codigo);
+    if (!x && db.etiqueta && ES_ETIQUETA.test(codigo.trim())) { db.etiqueta(codigo.trim()).then((u) => (u ? escanear(codigo) : toast('Esa etiqueta no es de esta sucursal.', 'error')), (e) => toast(e.message, 'error')); return true; }
     if (!x) {
       if (!pareceCodigoBarras(codigo)) return false; // no es un código: que la lista de productos atienda el Enter
       if (db.sucursal) { toast('Ese código no está en el Catálogo. Pide a un administrador que lo dé de alta.', 'error'); return true; }
@@ -182,7 +184,7 @@ function PesoPesar_({ db, cfg, recargar, sub, ir }) {
   const [guardando, setGuardando] = useState(false);
 
   const b = abiertas.find((x) => x.id === id);
-  const base = b ? baseDe(b, db.pesajes) : null;
+  const base = b ? baseDe(b, db.pesajes) : null, cap = b ? capturasDe(db, 'peso').get(String(b.id)) : null;
   const r = b && peso ? calcPesaje({ botella: b, baseG: base, pesoBrutoG: peso, shotsVendidos: vendidos, tolerancia: tolCfg(cfg) }) : null;
 
   const escanear = (codigo) => {
@@ -224,7 +226,7 @@ function PesoPesar_({ db, cfg, recargar, sub, ir }) {
       </div>
       <div class="tarjeta"><h3>Pesaje</h3>
         <div class="rejilla2">
-          <${Campo} t="Peso en báscula (g)" ayuda="La botella como está, con tapa o pourer si así se dio de alta."><${NumInput} value=${peso} onInput=${setPeso} /><//>
+          <${Campo} t="Peso en báscula (g)" ayuda="La botella como está, con tapa o pourer si así se dio de alta."><${NumInput} value=${peso} onInput=${setPeso} />${cap && Number(cap.valor) !== peso ? html`<button type="button" class="enlace" onClick=${() => { setPeso(Number(cap.valor)); setFecha(new Date(cap.actualizado).toLocaleDateString('sv-SE')); }}>Usar ${g(Number(cap.valor))}, lo que pesó ${cap.correo}</button>` : null}<//>
           <${Campo} t="Shots vendidos (Wansoft)" ayuda="Desde el pesaje anterior; 0 si no hubo."><${NumInput} value=${vendidos} onInput=${setVendidos} /><//>
           <${Campo} t="Corte o folio de Wansoft"><input value=${folio} onInput=${(e) => setFolio(e.target.value)} /><//>
           <${Campo} t="Fecha"><input type="date" value=${fecha} onInput=${(e) => setFecha(e.target.value)} /><//>

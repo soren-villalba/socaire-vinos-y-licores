@@ -168,10 +168,10 @@ function App() {
   if (!sesion) return html`<${Login} />`;
   const meta = sesion.user.user_metadata || {}, guardarClave = (c) => cambiarClavePropia(sb, c);
   if (acceso && (acceso.dueno || acceso.ubicaciones.length) && meta.cambiar_clave) return html`<${MiClave} correo=${sesion.user.email} guardar=${guardarClave} onSalir=${() => sb.auth.signOut()} />`;
-  if (acceso && !acceso.dueno && acceso.ubicaciones.length) return html`<${Sucursal} sesion=${sesion} ubicaciones=${acceso.ubicaciones} ruta=${ruta} />`;
+  if (acceso && !acceso.dueno && acceso.ubicaciones.length) return html`<${Sucursal} sesion=${sesion} ubicaciones=${acceso.ubicaciones} cocina=${acceso.cocina} ruta=${ruta} />`;
   if (acceso && !acceso.dueno) return html`<div class="login"><div class="login-caja">
     <h1>Sin acceso</h1><p>El usuario <b>${sesion.user.email}</b> no tiene acceso a Barra. Pide a un administrador que lo agregue.</p>
-    <p><a href="cocina/">Ir a Inventario de cocina</a></p>
+    ${acceso.cocina === false ? null : html`<p><a href="cocina/">Ir a Inventario de cocina</a></p>`}
     <button class="btn sec ancho" onClick=${() => sb.auth.signOut()}>Salir</button></div></div>`;
   if (error) return html`<div class="cargando">No se pudieron leer los datos: ${error}<br /><button class="btn" onClick=${() => location.reload()}>Reintentar</button></div>`;
   if (!db || !calc) return html`<div class="cargando">Cargando datos…</div>`;

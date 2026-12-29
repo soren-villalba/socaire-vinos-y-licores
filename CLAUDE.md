@@ -15,7 +15,7 @@ Reemplaza el Excel `Control_Precios_Vinos_Licores_v9` (control de precios, compr
 - `.claude/serve.mjs` + `.claude/launch.json` — servidor local (`control-precios`, puerto 5173).
 
 ## Datos
-Supabase, proyecto propio de Socaire (ref `pggmxujnqazylkmankar`, us-east-1), desde el 22/11/2026. Antes vivía en **socaire-pedidos** (ref `tmbwhtzvexwykoccngwu`), compartido con otra app de pedidos: ahí queda una copia de respaldo de lo `cp_` (no usarla ni escribir en ella; borrarla solo después del 22/12/2026 con `migracion-supabase/02_borrar_objetos_cp.sql`) y **nunca se tocan sus tablas sin prefijo**. Todas las tablas de esta app siguen empezando con `cp_`. Solo usuarios en `cp_duenos` leen las tablas (RLS); los encargados de sucursal entran por funciones (ver Usuarios). La llave publicable en `js/config.js` es pública por diseño; no poner nunca llaves `service_role`/secretas en el repo.
+Supabase, proyecto propio de Socaire (ref `pggmxujnqazylkmankar`, us-east-1), desde el 22/11/2026. Antes vivía en **socaire-pedidos** (ref `tmbwhtzvexwykoccngwu`), compartido con otra app de pedidos: ahí queda una copia de respaldo de lo `cp_` (no usarla ni escribir en ella; borrarla solo después del 22/12/2026 con `migracion-supabase/02_borrar_objetos_cp.sql`) y **nunca se tocan sus tablas sin prefijo**. Todas las tablas de esta app siguen empezando con `cp_`. Solo usuarios en `cp_duenos` leen las tablas (RLS); la gente de sucursal entra por funciones (ver Usuarios). La llave publicable en `js/config.js` es pública por diseño; no poner nunca llaves `service_role`/secretas en el repo.
 Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; probar funciones en transacciones revertidas (`setval` NO se revierte: regresar `cp_unidades_seq` y `cp_ventas_id_seq` a mano).
 
 ## Probar
@@ -59,13 +59,15 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 
 ## Usuarios (2026-12-29)
 - Una sola pantalla para los dos sistemas (`control-precios/js/usuarios.js`): Barra → Usuarios y Cocina → Configuración → Usuarios. Cada quien administra solo lo que administra.
-- Barra: administrador = `cp_duenos` (todo, todas las sucursales); encargado = `cp_accesos` (una o más sucursales). Migración `migraciones/2026-12-29_usuarios.sql`.
-- El encargado NUNCA tiene políticas sobre tablas `cp_`: lee con `cp_suc_cargar` y guarda con las demás `cp_suc_*`, que no regresan costos, precios, clientes ni otras sucursales. Su app es `js/sucursal.js` (`insertar`/`actualizar`/`borrar` de `datos.js` se desvían con `enSucursal`). Pantalla nueva para él = función `cp_suc_*` nueva, no una política.
+- Barra tiene los mismos tipos que Cocina (pedido de Soren), por sucursal en `cp_accesos`: administrador (ve lo de su sucursal y da de alta a su gente) y operador (solo captura). `activo` prende y apaga el permiso sin perder la sucursal ni el tipo. Aparte, el administrador general = `cp_duenos` (todo, todas las sucursales). Migraciones `2026-12-29_usuarios.sql` y luego `2026-12-29_usuarios_barra_roles.sql`.
+- Un usuario de Cocina entra a Barra SOLO si se le concede; con los dos permisos ve el enlace para pasar de una a otra.
+- La gente de sucursal NUNCA tiene políticas sobre tablas `cp_`: lee con `cp_suc_cargar` y guarda con las demás `cp_suc_*`, que no regresan costos, precios, clientes ni otras sucursales. Su app es `js/sucursal.js` (`insertar`/`actualizar`/`borrar` de `datos.js` se desvían con `enSucursal`). Pantalla nueva para ellos = función `cp_suc_*` nueva, no una política.
+- El operador de Barra NUNCA debe poder saber cuánto debería haber: ni existencias, pesajes, ventas o mermas, ni la lista de etiquetas del almacén. Lo que pesa y cuenta queda en `cp_capturas` hasta que un administrador lo compara (Pesar con reporte, Pesar botella, Existencias o Conteo físico).
 - Cuentas y contraseñas: función de Supabase `supabase/functions/usuarios` (se pega en el panel; "Verify JWT" apagado porque revisa sola con `cp_usr_puede`). No cambia la contraseña de quien también entra a algo que quien pide no administra, ni la de una cuenta que ya existía.
 - Contraseña temporal: marca `cambiar_clave` en la cuenta; al entrar se pide una propia.
 
 ## Pendiente (por decisión del usuario: esperar)
-- Aplicar `migraciones/2026-12-29_usuarios.sql` (después de las de Cocina) e instalar la función `usuarios` en Supabase. Sin eso, la pantalla Usuarios solo muestra un aviso.
+- Aplicar `migraciones/2026-12-29_usuarios.sql` y `2026-12-29_usuarios_barra_roles.sql` (después de las de Cocina) e instalar la función `usuarios` en Supabase. Sin eso, la pantalla Usuarios solo muestra un aviso.
 - Aplicar `migraciones/2026-12-29_cocina.sql` en la base real (sin ella, `/cocina/` solo funciona con `?demo`).
 - Aplicar `migraciones/2026-12-29_cocina_carga_rapida.sql`, después de la anterior (sin ella, Cocina funciona pero abre más lento).
 - Aplicar `migraciones/2026-12-28_items_y_recetas_wansoft.sql` en la base real (sin ella, Items, Recetas y Pesar con reporte muestran un aviso).

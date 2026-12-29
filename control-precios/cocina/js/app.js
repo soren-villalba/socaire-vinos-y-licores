@@ -37,7 +37,7 @@ function Login({ api }) {
 
 function App({ api }) {
   const [usuario, setUsuario] = useState(undefined), [cocinas, setCocinas] = useState(null), [cid, setCid] = useState(null), [db, setDb] = useState(null), [error, setError] = useState('');
-  const [ruta, setRuta] = useState(rutaActual()), [menu, setMenu] = useState(false), [sid, setSid] = useState(null), [receta, setReceta] = useState(null), [clave, setClave] = useState(false);
+  const [ruta, setRuta] = useState(rutaActual()), [menu, setMenu] = useState(false), [sid, setSid] = useState(null), [receta, setReceta] = useState(null), [clave, setClave] = useState(false), [barra, setBarra] = useState(false);
 
   useEffect(() => { const h = () => { setRuta(rutaActual()); setMenu(false); setReceta(null); window.scrollTo(0, 0); }; window.addEventListener('hashchange', h); return () => window.removeEventListener('hashchange', h); }, []);
   useEffect(() => { api.sesion().then(setUsuario, (e) => setError(e.message)); return api.alCambiarSesion(setUsuario); }, []);
@@ -47,6 +47,7 @@ function App({ api }) {
   }, []);
   const uid = usuario && usuario.id;
   useEffect(() => { setDb(null); setCocinas(null); setError(''); setSid(null); if (uid) abrir().catch((e) => setError(e.message)); }, [uid]);
+  useEffect(() => { setBarra(false); if (uid) api.enBarra().then(setBarra, () => {}); }, [uid]);
   const cocina = cocinas && cocinas.find((c) => c.id === cid);
   // Si la recarga falla, se queda lo que había en pantalla y se avisa.
   // Si hay varias recargas a la vez solo cuenta la última, y se repite si algo se guardó mientras llegaba: nunca se pinta un dato viejo.
@@ -67,7 +68,7 @@ function App({ api }) {
   if (error) return html`<div class="cargando"><div>${error}<br /><br /><button class="btn" onClick=${() => location.reload()}>Reintentar</button> <button class="btn sec" onClick=${() => api.salir().then(() => location.reload())}>Salir</button></div></div>`;
   if (usuario === undefined) return html`<${Esqueleto} />`;
   if (!usuario) return html`<${Login} api=${api} />`;
-  if (cocinas && !cocinas.length) return html`<div class="login"><div class="login-caja"><h1>Sin acceso</h1><p>El usuario <b>${usuario.email}</b> no tiene acceso a ninguna cocina. Pide a un administrador que lo agregue.</p><p><a href="../">Ir a Barra</a></p><button class="btn sec ancho" onClick=${() => api.salir()}>Salir</button></div></div>`;
+  if (cocinas && !cocinas.length) return html`<div class="login"><div class="login-caja"><h1>Sin acceso</h1><p>El usuario <b>${usuario.email}</b> no tiene acceso a ninguna cocina. Pide a un administrador que lo agregue.</p>${barra ? html`<p><a href="../">Ir a Barra</a></p>` : null}<button class="btn sec ancho" onClick=${() => api.salir()}>Salir</button></div></div>`;
   if (usuario.user_metadata && usuario.user_metadata.cambiar_clave) return html`<${MiClave} correo=${usuario.email} guardar=${api.cambiarClave} onSalir=${() => api.salir()} />`;
   if (!db || !cocina) return html`<${Esqueleto} />`;
 
@@ -82,7 +83,7 @@ function App({ api }) {
       ${cocinas.length > 1 ? html`<label class="campo sel-cocina"><span>Cocina</span><select value=${cid} onChange=${(e) => elegirCocina(Number(e.target.value))}>${cocinas.map((c) => html`<option value=${c.id} selected=${c.id === cid}>${c.nombre}</option>`)}</select></label>` : html`<div class="nom-cocina">${cocina.nombre}</div>`}
       <nav>${MENU[rol].map(([g, xs]) => html`<div class="grupo"><div class="grupo-t">${g}</div>${xs.map((k) => html`<a href=${'#/' + k} class=${k === r ? 'on' : ''} aria-current=${k === r ? 'page' : null}><${Icono} n=${RUTAS[k].i} />${RUTAS[k].t}</a>`)}</div>`)}</nav>
       <${TemaSwitch} />
-      <div class="usuario suc-usuario"><small>${usuario.email}</small>${api.demo ? null : html`<button class="btn mini sec" onClick=${() => setClave(true)}>Mi contraseña</button><button class="btn mini sec" onClick=${() => api.salir()}><${Icono} n="salir" t=${15} />Salir</button>`}</div>
+      <div class="usuario suc-usuario"><small>${usuario.email}</small>${api.demo ? null : html`${barra ? html`<a class="btn mini sec" href="../">Ir a Barra</a>` : null}<button class="btn mini sec" onClick=${() => setClave(true)}>Mi contraseña</button><button class="btn mini sec" onClick=${() => api.salir()}><${Icono} n="salir" t=${15} />Salir</button>`}</div>
     </aside>
     ${menu ? html`<div class="velo" onClick=${() => setMenu(false)}></div>` : null}
     <main class="contenido" id="contenido" tabIndex="-1">
