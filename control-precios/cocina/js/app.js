@@ -7,6 +7,7 @@ import { Reporte } from './vistas/reporte.js';
 import { Config } from './vistas/config.js';
 import { MiClave } from '../../js/usuarios.js';
 import { AvisoPago } from '../../js/cobros.js';
+import { AvisoAltas } from '../../js/avisos.js';
 
 /** Cocinas del menú. Con varios clientes van agrupadas: dos clientes pueden tener una tienda con el mismo nombre. */
 const Opciones = ({ cocinas, cid }) => { const op = (c) => html`<option key=${c.id} value=${c.id} selected=${c.id === cid}>${c.nombre}</option>`, cl = [...new Set(cocinas.map((c) => c.cliente || ''))].sort((a, b) => a.localeCompare(b, 'es'));
@@ -109,6 +110,7 @@ function App({ api }) {
       <button class=${menu ? 'on' : ''} onClick=${() => setMenu(!menu)}><${Icono} n="menu" t=${21} /><small>Más</small></button></nav>
     ${clave ? html`<${MiClave} correo=${usuario.email} guardar=${api.cambiarClave} onListo=${() => setClave(false)} onCerrar=${() => setClave(false)} />` : null}
     <${AvisoPago} usuario=${usuario} leer=${api.avisoPago} />
+    <${AvisoAltas} usuario=${uid} leer=${api.avisosAltas} vistas=${api.avisosVistos} clientes="../#/clientes" />
     <${Toasts} /><${Confirmaciones} /></div>`;
 }
 

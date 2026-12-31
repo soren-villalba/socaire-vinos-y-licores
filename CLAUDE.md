@@ -21,7 +21,7 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 
 ## Probar
 - Servidor: `node .claude/serve.mjs control-precios 5173` (o preview `control-precios`). Modo demo: `?demo` (no guarda).
-- Pruebas: `node control-precios/tests/<archivo>.test.mjs` (barras, bitacora, calc, cocina-calc, cocina-carga, cocina-ventas, cocina-importar, pegado, peso, respaldo-*, salida, ubicaciones, wansoft). `importar` y `pdf` requieren un archivo como argumento (Excel v9 / PDF del proveedor).
+- Pruebas: `node control-precios/tests/<archivo>.test.mjs` (barras, bitacora, calc, config-barra, cocina-calc, cocina-carga, cocina-ventas, cocina-importar, pegado, peso, respaldo-*, salida, ubicaciones, wansoft). `importar` y `pdf` requieren un archivo como argumento (Excel v9 / PDF del proveedor).
 
 ## Convenciones de la app
 - Fórmulas espejo del Excel (`js/calc.js`). Única desviación aprobada: en `calcPreciosVenta`, un `precio_ref_con_iva` con `fecha_ref` posterior a la última venta manda sobre esa venta.
@@ -40,8 +40,8 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 
 ## Control por peso (botellas abiertas en barra, 2026-11-22; decisiones del usuario, no rediscutir)
 - Lógica en `js/peso.js` (pruebas `tests/peso.test.mjs`), pantallas en `js/vistas/peso.js`, migración `migraciones/2026-11-22_control_por_peso.sql` (la base recalcula todo con disparadores).
-- Alta: botella llena y cerrada; líquido = ml × densidad de la categoría (`cp_densidades`, editable en Configuración → Categorías, precargada con FSANZ/OIML); tara = peso lleno − líquido.
-- Shot por defecto 44 ml (750 ml = 17 shots), editable en Configuración y por botella. Tolerancia 5% del líquido lleno, editable en Configuración.
+- Alta: botella llena y cerrada; líquido = ml × densidad de la categoría (`cp_densidades`, editable en Configuración de precios → Categorías, precargada con FSANZ/OIML); tara = peso lleno − líquido.
+- Shot por defecto 44 ml (750 ml = 17 shots), editable por barra en Configuración y por botella. Tolerancia 5% del líquido lleno, editable en Configuración.
 - Teórico = real del pesaje anterior (o líquido lleno) − shots vendidos en Wansoft × gramos por shot. Real = báscula − tara. Fuera de tolerancia: Merma (falta) o Sobrante (sobra).
 - NUNCA aceptar el alta de una botella abierta (tara y salubridad): casilla de sello obligatoria, tara mínima 50 g y tara parecida a la de otras botellas del mismo SKU.
 - Pesajes append-only. No hay integración con Wansoft: los shots se teclean por pesaje o salen del Excel "Ventas por sucursal" en Pesar con reporte.
@@ -84,13 +84,20 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 - Migración `migraciones/2026-12-31_aviso_de_pago.sql`, tabla `cp_cobros` (un aviso por cliente), pantallas en `js/cobros.js`. A propósito no es automático: un SUDO pone monto y fecha de corte en Barra → Clientes y lo quita cuando pagan. Solo avisa, no bloquea el sistema.
 - Lo ven al entrar los administradores de las tiendas del cliente (Barra o Cocina); el operador, Control de precios y SUDO no. Lo decide la base en `cp_aviso_pago`.
 
+## Configuración de Barra y altas nuevas (2026-12-31, pedido de Soren)
+- Barra → Configuración (`js/vistas/config-barra.js`) es de cada barra y funciona como la de Cocina: nombre, shot, tolerancia, crear otra barra, usuarios y bitácora. La usan su administrador y Control de precios. Lo de precios (IVA, IEPS, margen, cotización, códigos, categorías y densidades) está en Configuración de precios (`ajustes.js`), solo para Control de precios.
+- Migración `migraciones/2026-12-31_configuracion_de_barra.sql`. Shot y tolerancia viven en `cp_ubicaciones`: en pantallas usar `cfgDeBarra`/`cfgDeCliente` (`ubicaciones.js`), nunca `cp_config`. El shot de una botella se congela en su alta.
+- El administrador puede crear otra barra o cocina de su mismo cliente. El sistema se cobra por cada una: el disparador `cp_avisar_alta` lo anota en `cp_avisos` y los SUDO lo ven al entrar (`js/avisos.js`), menos quien la creó.
+- `cp_bitacora` se llena por disparadores y solo se lee con `cp_suc_bitacora`; el operador nunca.
+- En Usuarios, con varios clientes las tiendas se asignan con buscador (`BuscarTienda`), no con listas.
+
 ## Respaldo completo (2026-12-31)
 - Datos y respaldo → Respaldo completo: un JSON con todas las tablas `cp_` y `coc_` (las nuevas entran solas), solo para SUDO. Restaurar: solo el SUDO principal y solo en una instalación recién hecha; no quitar esa condición. El Excel sigue siendo solo de precios e inventario de Barra.
 - Plan Pro de Supabase: hasta el primer pago del cliente (Soren). Mientras, no hay respaldos automáticos. No crear proyectos ni nada con costo.
 - Por la API, Supabase rechaza `delete` sin `where`: dentro de funciones usar `where true`.
 
 ## Pendiente (por decisión del usuario: esperar)
-- Aplicar `migraciones/2026-12-31_aviso_de_pago.sql` (sin ella no aparece Aviso de pago en Clientes). Las anteriores ya están en la base real.
+- Aplicar `migraciones/2026-12-31_configuracion_de_barra.sql` (sin ella el administrador de una barra no ve Configuración y no hay avisos de barras o cocinas nuevas). Las anteriores ya están en la base real.
 - Confirmar que la función `usuarios` está instalada en Supabase (sin ella no se crean cuentas).
 - Limpiar datos de prueba (`pruebas/limpiar_datos_de_prueba.sql`, o importar el Excel v9 real en Datos y respaldo).
 - Publicar en Netlify (`control-precios/netlify.toml` ya listo; carpeta a publicar: `control-precios`).

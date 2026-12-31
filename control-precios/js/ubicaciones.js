@@ -154,6 +154,11 @@ export function unirItems(traspasos, items) {
 export const clientesEnBarra = (db) => (db.clientes || []).filter((c) => (db.ubicaciones || []).some((u) => u.cliente_id === c.id));
 export const clienteDeUbicacion = (db, ubicacionId) => db.cliente_id ?? (((db.ubicaciones || []).find((u) => u.id === ubicacionId) || ubicacionPrincipal(db.ubicaciones) || {}).cliente_id ?? null);
 export const deCliente = (filas, clienteId) => (clienteId === null || clienteId === undefined ? filas || [] : (filas || []).filter((x) => x.cliente_id === undefined || x.cliente_id === clienteId));
+/** Configuración con el shot y la tolerancia de una barra (sin id, la principal). Sin su migración, los generales. */
+export const cfgDeBarra = (db, ubicacionId) => { const u = (db.ubicaciones || []).find((x) => x.id === ubicacionId) || ubicacionPrincipal(db.ubicaciones);
+  return u && u.shot_ml ? { ...db.config, shot_ml: Number(u.shot_ml), peso_tolerancia: Number(u.peso_tolerancia) } : db.config; };
+/** Para los items y recetas, que son del cliente: los de su primera barra. */
+export const cfgDeCliente = (db, clienteId) => cfgDeBarra(db, ((db.ubicaciones || []).find((u) => u.cliente_id === clienteId && u.activa !== false) || {}).id);
 /** Agrupa tiendas ({ cliente_id }) por cliente, en el orden de `clientes`. Sin clientes regresa un solo grupo sin nombre. */
 export function porCliente(clientes, tiendas) {
   const g = (clientes || []).map((c) => ({ id: c.id, nombre: c.nombre, tiendas: tiendas.filter((t) => t.cliente_id === c.id) })).filter((x) => x.tiendas.length);

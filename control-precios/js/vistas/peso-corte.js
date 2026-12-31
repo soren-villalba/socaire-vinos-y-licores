@@ -7,7 +7,7 @@ import { TOLERANCIA } from '../peso.js';
 import { unirItems, faltaEn, consumosDe, armarGrupos } from '../wansoft.js';
 import { buscarCodigo } from './inventario.js';
 import { CampoUbicacion, useUbicacion } from './ubicacion-ui.js';
-import { hayVariasUbicaciones, ubicacionPrincipal, ubDeBotella, capturasDe, clienteDeUbicacion, deCliente } from '../ubicaciones.js';
+import { hayVariasUbicaciones, ubicacionPrincipal, ubDeBotella, capturasDe, clienteDeUbicacion, deCliente, cfgDeBarra } from '../ubicaciones.js';
 import { n1, shotCfg, periodo, useReporte, useSugeridor, SubirReporte, EditorItem, SinWansoft } from './wansoft.js';
 
 const diaSiguiente = (iso) => new Date(Date.parse(iso) + 864e5).toISOString().slice(0, 10);
@@ -17,8 +17,8 @@ const ESTADO = {
   error: ['rojo', 'No cuadra el dato'], listo: ['verde', 'Listo'],
 };
 
-function PesoCorte_({ db, cfg, recargar, ir }) {
-  const [ub, setUb] = useUbicacion(db, 'peso');
+function PesoCorte_({ db, recargar, ir }) {
+  const [ub, setUb] = useUbicacion(db, 'peso'), cfg = cfgDeBarra(db, ub);
   const cliente = clienteDeUbicacion(db, ub);
   const [reporte, setReporte] = useReporte(cliente);
   const [editar, setEditar] = useState(null);

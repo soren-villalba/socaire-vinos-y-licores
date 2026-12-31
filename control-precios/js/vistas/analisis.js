@@ -153,7 +153,7 @@ export function PorProducto({ calc, cfg, periodo, setPeriodo }) {
     archivo: `Por_producto_${periodo.desde}_${periodo.hasta}.pdf`,
   });
   return html`<div>
-    <${Cab} titulo="Por producto" sub="Detalle de cada producto en el periodo." ayuda="BAJO OBJETIVO = el margen real quedó debajo del margen de Configuración."><button class="btn sec" onClick=${pdf}>PDF</button><//>
+    <${Cab} titulo="Por producto" sub="Detalle de cada producto en el periodo." ayuda="BAJO OBJETIVO = el margen real quedó debajo del margen de Configuración de precios."><button class="btn sec" onClick=${pdf}>PDF</button><//>
     <${Periodo} periodo=${periodo} setPeriodo=${setPeriodo} />
     <${Tabla} cols=${cols} filas=${filas} clave=${(x) => x.sku} pie=${pie} />
   </div>`;

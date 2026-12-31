@@ -95,6 +95,8 @@ export function abrirBase() {
     guardarInsumo: async (c, { id, ...i }) => (id ? (await ok(sb.from('coc_insumos').update(i).eq('id', id)), id) : (await ok(sb.from('coc_insumos').insert({ ...i, cocina_id: c }).select('id').single())).id),
     guardarPrecio: (c, insumo_id, desde, costo) => ok(sb.from('coc_precios').upsert({ cocina_id: c, insumo_id, desde, costo }, { onConflict: 'insumo_id,desde' })),
     guardarCocina: (id, campos) => ok(sb.from('coc_cocinas').update(campos).eq('id', id)),
+    avisosAltas: () => rpc('cp_avisos_altas'),
+    avisosVistos: (id) => rpc('cp_avisos_vistos', { p_hasta: id }),
     nuevaCocina: (nombre) => rpc('coc_nueva_cocina', { p_nombre: nombre }),
     usuarios: apiUsuarios(sb),
     cambiarClave: (clave) => cambiarClavePropia(sb, clave),

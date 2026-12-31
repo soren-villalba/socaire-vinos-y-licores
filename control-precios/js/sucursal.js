@@ -11,6 +11,7 @@ import { PesoBotellas, PesoPesar, PesoAlta } from './vistas/peso.js';
 import { PesoCorte } from './vistas/peso-corte.js';
 import { WansoftItems, Recetas } from './vistas/wansoft.js';
 import { AvisoPago } from './cobros.js';
+import { ConfigBarra } from './vistas/config-barra.js';
 import { Usuarios, apiUsuarios, MiClave, cambiarClavePropia } from './usuarios.js';
 
 // ---------- Captura del operador ----------
@@ -62,13 +63,14 @@ function PesarOp({ db, ub }) {
 const apiUsr = apiUsuarios(sb);
 const RUTAS = {
   pesar: { V: PesarOp }, usuarios: { V: () => html`<${Usuarios} api=${apiUsr} />` },
+  config: { V: (p) => html`<div><${Cab} titulo="Configuración" /><${ConfigBarra} ...${p} usuarios=${html`<${Usuarios} api=${apiUsr} titulo=${false} />`} /></div>` },
   'peso-botellas': { t: 'Botellas en barra', V: PesoBotellas, peso: true }, 'peso-pesar': { t: 'Pesar botella', V: PesoPesar, peso: true },
   'peso-corte': { t: 'Pesar con reporte', V: PesoCorte, peso: true }, 'peso-alta': { t: 'Alta de botella', V: PesoAlta, peso: true },
   'peso-items': { t: 'Items de Wansoft', V: WansoftItems, peso: true }, 'peso-recetas': { t: 'Recetas', V: Recetas, peso: true },
 };
 const PESO = Object.keys(RUTAS).filter((r) => RUTAS[r].peso);
 
-export function Sucursal({ sesion, ubicaciones, cocina, ruta }) {
+export function Sucursal({ sesion, ubicaciones, cocina, ruta, onAcceso }) {
   const [ub, setUb] = useState(() => { let v = null; try { v = Number(localStorage.getItem('cp_suc')); } catch { /* sin preferencia */ } return ubicaciones.some((u) => u.id === v) ? v : ubicaciones[0].id; });
   const [db, setDb] = useState(null), [error, setError] = useState(''), [clave, setClave] = useState(false);
   const traer = async (id) => {
@@ -85,11 +87,11 @@ export function Sucursal({ sesion, ubicaciones, cocina, ruta }) {
   if (!db || db.sucursal !== ub) return html`<div class="cargando">Cargando datos…</div>`;
 
   // Sin la migración de roles, todos son administradores de sucursal, como antes.
-  const operador = db.rol === 'operador', permitidas = operador ? ['pesar'] : [...PESO, ...(db.rol ? ['usuarios'] : [])];
-  const [base, ...resto] = ruta.split('/'), r = permitidas.includes(base) ? base : permitidas[0], R = RUTAS[r], nombre = ubicaciones.find((u) => u.id === ub).nombre;
-  const props = { db, cfg: db.config, recargar, ub, sub: resto.join('/'), ir: (x) => { location.hash = '#/' + x; } };
+  const operador = db.rol === 'operador', permitidas = operador ? ['pesar'] : [...PESO, ...(db.configura ? ['config'] : db.rol ? ['usuarios'] : [])]; // sin la migración de configuración, solo Usuarios
+  const [base, ...resto] = (ruta === 'usuarios' && db.configura ? 'config/usuarios' : ruta).split('/'), r = permitidas.includes(base) ? base : permitidas[0], R = RUTAS[r], nombre = ubicaciones.find((u) => u.id === ub).nombre;
+  const props = { db, cfg: db.config, recargar, ub, sub: resto.join('/'), ir: (x) => { location.hash = '#/' + x; }, onNueva: async (id) => { await onAcceso(); elegir(id); } };
   const menu = operador ? [['pesar', 'Pesar', 'botella', true]]
-    : [['peso-botellas', 'Control por peso', 'botella', R.peso], ...(db.rol ? [['usuarios', 'Usuarios', 'usuarios', r === 'usuarios']] : [])];
+    : [['peso-botellas', 'Control por peso', 'botella', R.peso], ...(db.configura ? [['config', 'Configuración', 'ajustes', r === 'config']] : db.rol ? [['usuarios', 'Usuarios', 'usuarios', r === 'usuarios']] : [])];
   const cuenta = html`<${MenuCuenta} correo=${sesion.user.email} onClave=${() => setClave(true)} onSalir=${salir} />`, cambio = cocina ? html`<${CambioApp} en="barra" />` : null;
   const selector = ubicaciones.length > 1 ? html`<label class="campo sel-cocina"><span>Sucursal</span><select value=${ub} onChange=${(e) => elegir(Number(e.target.value))}>${ubicaciones.map((u) => html`<option value=${u.id} selected=${u.id === ub}>${u.nombre}</option>`)}</select></label>` : null;
   return html`<div class="app"><button class="saltar" onClick=${() => document.getElementById('contenido').focus()}>Saltar al contenido</button>

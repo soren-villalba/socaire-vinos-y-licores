@@ -1,4 +1,4 @@
-// Configuración (parámetros, IEPS, palabras clave, categorías con su densidad, control por peso, cotización) y Datos (importar / respaldo).
+// Configuración de precios (parámetros, IEPS, palabras clave, categorías con su densidad, control por peso, cotización) y Datos (importar / respaldo).
 import { html, useState, useEffect, fmt, Cab, Campo, NumInput, intentar, toast, descargar, Modal, confirmar } from '../ui.js';
 import { sb, rpc, xlsx, cargar, traducir, leerTabla } from '../datos.js';
 import { tipoDeLibro, leerExcelV9, armarRespaldo, leerRespaldo } from '../respaldo.js';
@@ -16,6 +16,7 @@ export function Config({ db, calc, recargar }) {
   const [palabras, setPalabras] = useState(db.palabras_categoria.map((p) => ({ ...p })));
   // control por peso (antes de su migración la base no trae shot_ml ni la tabla de densidades)
   const conPeso = 'shot_ml' in db.config && Array.isArray(db.densidades);
+  const enBarra = ((db.ubicaciones || [])[0] || {}).shot_ml !== undefined; // el shot y la tolerancia ya son de cada barra (config-barra.js)
   const densDe = (n) => { const d = (db.densidades || []).find((x) => x.categoria === n); return d ? d.densidad : null; };
   const [cats, setCats] = useState(db.categorias.map((x) => ({ nombre: x.nombre, densidad: densDe(x.nombre) })));
   const set = (k) => (v) => setC({ ...c, [k]: v });
@@ -27,8 +28,8 @@ export function Config({ db, calc, recargar }) {
     if (nums.some((k) => c[k] === null || c[k] === undefined || Number.isNaN(c[k]))) return toast('Llena todos los valores numéricos.', 'error');
     if (!/^\d{4}$/.test(c.cod_cuenta || '')) return toast('La cuenta del código único debe tener exactamente 4 números (ej. 0001).', 'error');
     if (!/^\d{2}$/.test(c.cod_sitio || '')) return toast('El sitio del código único debe tener exactamente 2 números (ej. 01).', 'error');
-    if (conPeso && !(c.shot_ml > 0)) return toast('El tamaño del shot debe ser mayor a 0 ml.', 'error');
-    if (conPeso && !(c.peso_tolerancia >= 0 && c.peso_tolerancia <= 0.5)) return toast('La tolerancia de peso debe estar entre 0% y 50%.', 'error');
+    if (conPeso && !enBarra && !(c.shot_ml > 0)) return toast('El tamaño del shot debe ser mayor a 0 ml.', 'error');
+    if (conPeso && !enBarra && !(c.peso_tolerancia >= 0 && c.peso_tolerancia <= 0.5)) return toast('La tolerancia de peso debe estar entre 0% y 50%.', 'error');
     const filasCats = cats.map((x) => ({ ...x, nombre: (x.nombre || '').trim() })).filter((x) => x.nombre);
     const listaCats = [...new Set(filasCats.map((x) => x.nombre))];
     if (listaCats.length < filasCats.length) return toast('Hay categorías repetidas.', 'error');
@@ -53,19 +54,19 @@ export function Config({ db, calc, recargar }) {
         const conDens = filasCats.filter((x) => x.densidad !== null);
         if (conDens.length) {
           r = await sb.from('cp_densidades').upsert(conDens.map((x) => ({ categoria: x.nombre, densidad: x.densidad, actualizado: new Date().toISOString(),
-            fuente: x.densidad === densDe(x.nombre) ? ((db.densidades.find((d) => d.categoria === x.nombre) || {}).fuente ?? null) : 'Capturada en Configuración' })));
+            fuente: x.densidad === densDe(x.nombre) ? ((db.densidades.find((d) => d.categoria === x.nombre) || {}).fuente ?? null) : 'Capturada en Configuración de precios' })));
           if (r.error) throw new Error(traducir(r.error));
         }
         const sinDens = (db.densidades || []).map((d) => d.categoria).filter((n) => !conDens.some((x) => x.nombre === n));
         if (sinDens.length) { r = await sb.from('cp_densidades').delete().in('categoria', sinDens); if (r.error) throw new Error(traducir(r.error)); }
       }
       return true;
-    }, 'Configuración guardada');
+    }, 'Configuración de precios guardada');
     if (ok) recargar(['config', 'catalogos', 'peso']);
   };
 
   return html`<div>
-    <${Cab} titulo="Configuración" sub="Parámetros del cálculo." ayuda="Los cambios se aplican a todo, también a costos y ventas ya registrados."><button class="btn" onClick=${guardar}>Guardar</button><//>
+    <${Cab} titulo="Configuración de precios" sub="Impuestos, margen, cotización y catálogo." ayuda="Los cambios se aplican a todo, también a costos y ventas ya registrados."><button class="btn" onClick=${guardar}>Guardar</button><//>
     <div class="aviso ambar">Ojo: al cambiar el margen, el IVA o el IEPS se recalculan también las compras y ventas que ya registraste, no solo las nuevas.</div>
     <div class="rejilla-res">
       <div class="tarjeta"><h3>Impuestos y margen</h3>
@@ -100,14 +101,14 @@ export function Config({ db, calc, recargar }) {
         </div>
         <p class="nota">Cambiarlos solo afecta a las etiquetas nuevas; las ya impresas siguen funcionando igual.${conCodigo ? '' : ' (Aún falta preparar la base para guardar estos datos.)'}</p>
       </div>
-      <div class="tarjeta"><h3>Control por peso (barra)</h3>
+      ${enBarra ? null : html`<div class="tarjeta"><h3>Control por peso (barra)</h3>
         ${conPeso ? html`<div class="rejilla2">
           <${Campo} t="Tamaño del shot (ml)" ayuda=${`Con ${fmt.num(c.shot_ml || SHOT_ML)} ml, una botella de 750 ml rinde ${shotsPorBotella(750, c.shot_ml || SHOT_ML)} shots. Se puede cambiar en cada botella si una barra usa otro jigger o receta.`}><${NumInput} value=${c.shot_ml} onInput=${set('shot_ml')} /><//>
           <${Campo} t="Tolerancia de peso %" ayuda=${`Diferencia que se acepta entre lo que pesa la botella y lo que dice Wansoft antes de marcar merma. Es un % del líquido de la botella llena: con ${fmt.pct(c.peso_tolerancia ?? TOLERANCIA, 0)} en 750 ml de tequila son unos ${fmt.num(712 * (c.peso_tolerancia ?? TOLERANCIA))} g.`}><${NumInput} pct value=${c.peso_tolerancia} onInput=${set('peso_tolerancia')} /><//>
         </div>
         <p class="nota">La densidad de cada categoría (gramos por ml) se edita abajo, en Categorías.</p>`
         : html`<p class="nota">Falta preparar la base para el control por peso (actualización <span class="mono">2026-11-22_control_por_peso.sql</span>).</p>`}
-      </div>
+      </div>`}
       ${db.ubicaciones ? html`<${PanelUbicaciones} db=${db} calc=${calc} recargar=${recargar} />` : null}
       <div class="tarjeta"><h3>IEPS por grado de alcohol</h3>
         <p class="nota">Verifica las tasas contra la LIEPS vigente con tu contador.</p>
@@ -151,7 +152,7 @@ export function Config({ db, calc, recargar }) {
         <button class="btn mini sec" onClick=${() => setCats([...cats, { nombre: '', densidad: null }])}>+ Categoría</button>
       </div>
     </div>
-    <div class="barra-accion"><button class="btn" onClick=${guardar}>Guardar configuración</button></div>
+    <div class="barra-accion"><button class="btn" onClick=${guardar}>Guardar</button></div>
   </div>`;
 }
 

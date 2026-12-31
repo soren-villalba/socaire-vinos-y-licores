@@ -104,7 +104,7 @@ export function InvEtiquetas({ db, recargar }) {
     { k: 'impresa', t: 'Etiqueta', f: (v) => html`<span class=${'badge ' + (v ? 'verde' : 'ambar')}>${v ? 'Impresa' : 'Por imprimir'}</span>` },
   ];
   return html`<${Cab} titulo="Etiquetas" sub="Un código único por botella, para saber a quién se vendió cada una."
-    ayuda="Cada botella recibe un código propio de 16 números: tu cuenta, el sitio (almacén), un consecutivo y un dígito de control. No se confunde con los códigos de fábrica (esos tienen 13). La cuenta y el sitio se cambian en Configuración. Se generan al recibir mercancía o aquí mismo con '+ Generar códigos'. Imprime la etiqueta y pégala en la botella; al escanearla, la app sabe cuál botella es. Elige el tamaño de tu rollo antes de imprimir.">
+    ayuda="Cada botella recibe un código propio de 16 números: tu cuenta, el sitio (almacén), un consecutivo y un dígito de control. No se confunde con los códigos de fábrica (esos tienen 13). La cuenta y el sitio se cambian en Configuración de precios. Se generan al recibir mercancía o aquí mismo con '+ Generar códigos'. Imprime la etiqueta y pégala en la botella; al escanearla, la app sabe cuál botella es. Elige el tamaño de tu rollo antes de imprimir.">
     <button class="btn" onClick=${() => setNuevo(true)}>+ Generar códigos</button>
   <//>
   <${Chips} items=${[{ v: fmt.num(unidades.length), t: 'Botellas con código' }, { v: fmt.num(pendientes.length), t: 'Por imprimir', c: pendientes.length ? 'ambar' : 'gris' }, { v: fmt.num(unidades.filter((u) => u.estado === 'en_almacen').length), t: 'En almacén', c: 'verde' }]} />

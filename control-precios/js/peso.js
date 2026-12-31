@@ -51,7 +51,7 @@ export function calcAlta({ ml, densidad, pesoLlenoG, shotMl = SHOT_ML, sellada, 
   const errores = [];
   if (sellada !== true) errores.push('Solo se dan de alta botellas llenas, cerradas y con su sello. Una botella abierta no se acepta: su tara no es confiable y por salubridad no debe entrar a la barra.');
   if (!(ml > 0)) errores.push('El producto no tiene presentación en ml. Corrígelo en Catálogo.');
-  if (!(densidad > 0)) errores.push('La categoría del producto no tiene densidad. Agrégala en Configuración → Categorías.');
+  if (!(densidad > 0)) errores.push('La categoría del producto no tiene densidad. Agrégala en Configuración de precios → Categorías.');
   if (!(pesoLlenoG > 0)) errores.push('Escribe lo que marca la báscula, en gramos.');
   if (!(shotMl > 0)) errores.push('El tamaño del shot debe ser mayor a 0 ml.');
   if (errores.length) return { ok: false, errores };
