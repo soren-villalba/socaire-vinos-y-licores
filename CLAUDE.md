@@ -97,8 +97,7 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 - Por la API, Supabase rechaza `delete` sin `where`: dentro de funciones usar `where true`.
 
 ## Pendiente (por decisión del usuario: esperar)
-- Aplicar `migraciones/2026-12-31_aviso_de_pago.sql` (sin ella no aparece Aviso de pago en Clientes). Las anteriores ya están en la base real.
-- Aplicar `migraciones/2026-12-31_configuracion_de_barra.sql` (sin ella el administrador de una barra no ve Configuración y no hay avisos de barras o cocinas nuevas).
+- Aplicar `migraciones/2026-12-31_configuracion_de_barra.sql` (sin ella el administrador de una barra no ve Configuración y no hay avisos de barras o cocinas nuevas). Las anteriores ya están en la base real.
 - Confirmar que la función `usuarios` está instalada en Supabase (sin ella no se crean cuentas).
 - Limpiar datos de prueba (`pruebas/limpiar_datos_de_prueba.sql`, o importar el Excel v9 real en Datos y respaldo).
 - Publicar en Netlify (`control-precios/netlify.toml` ya listo; carpeta a publicar: `control-precios`).
