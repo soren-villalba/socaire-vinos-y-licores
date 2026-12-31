@@ -1,9 +1,11 @@
-// Captura del día: subir el PDF del proveedor, revisar lo que pide atención y cargar los precios al Historial.
+// Captura del día: subir el PDF del proveedor (o pegar su lista de precios como texto), revisar lo que pide atención y cargar los precios al Historial.
 // No registra compras: esas nacen al generar el pedido en Decisiones del día.
 import { html, useState, useMemo, fmt, Badge, Tabla, Chips, Cab, Campo, NumInput, Filtro, intentar, toast, signo, Icono, confirmar } from '../ui.js';
 import { leerPdfProveedor } from '../pdf-proveedor.js';
 import { revisarCaptura, armarCarga } from '../captura.js';
 import { pdfjs, rpc, borrar } from '../datos.js';
+import { hoyISO } from '../calc.js';
+import { BotonPegar } from './pegar.js';
 
 // Estados que no piden revisión: se cargan solos o se omiten solos.
 const SIN_REVISAR = ['OK', 'YA CARGADO', 'DUPLICADO', 'IGNORAR'];
@@ -35,6 +37,19 @@ export function Captura({ db, calc, recargar, ir }) {
     setAltas({});
     setVista('revisar');
   };
+
+  // Alternativa al PDF: la lista de precios pegada (WhatsApp, correo, Excel). Ya viene empatada con el Catálogo.
+  const pegar = (rows) => {
+    const filas = rows.map((r) => {
+      const p = db.productos.find((x) => x.sku === r.sku);
+      return { articulo: r.sku, nombre: p ? p.producto : r.sku, unidades: null, precio: r.precio, descto: null, importe: null };
+    });
+    setListo(null);
+    setPdf({ filas, pegado: true }); setArchivo('Lista pegada'); setFecha(hoyISO()); setFolio(''); setSubtotal(null);
+    setAltas({});
+    setVista('revisar');
+  };
+  const pegado = !!(pdf && pdf.pegado);
 
   const rev = useMemo(() => pdf && revisarCaptura(pdf.filas, {
     fecha, productos: db.productos, historial: db.historial, tablero: calc.tablero, cfg: db.config, palabras: db.palabras_categoria,
@@ -85,7 +100,7 @@ export function Captura({ db, calc, recargar, ir }) {
 
   const ultimas = db.cargas.slice(-8).reverse();
   return html`<div>
-    <${Cab} titulo="Captura del día" sub="Sube la lista o pedido del proveedor y carga los precios. No registra compras: esas salen del pedido." />
+    <${Cab} titulo="Captura del día" sub="Sube el PDF del proveedor o pega su lista de precios, y carga los precios. No registra compras: esas salen del pedido." />
 
     ${listo && !rev ? html`<div class="siguiente">
       <div><b>Precios cargados</b><small>${listo.precios} precios al Historial${listo.nuevos ? ` · ${listo.nuevos} productos nuevos` : ''}</small></div>
@@ -98,15 +113,19 @@ export function Captura({ db, calc, recargar, ir }) {
     <label class=${'subir' + (leyendo ? ' ocupado' : '') + (rev ? ' chico' : '')}>
       <input type="file" accept="application/pdf,.pdf" onChange=${(e) => { abrir(e.target.files[0]); e.target.value = ''; }} />
       <span class="icono"><${Icono} n="subir" t=${24} /></span>
-      <span>${leyendo ? 'Leyendo el PDF…' : pdf ? `Cambiar PDF (${archivo})` : 'Elegir el PDF del proveedor'}</span>
+      <span>${leyendo ? 'Leyendo el PDF…' : pdf && !pegado ? `Cambiar PDF (${archivo})` : 'Elegir el PDF del proveedor'}</span>
     </label>
+    <div class="captura-pegar">
+      <span class="nota">${pegado ? 'Estás revisando una lista pegada.' : '¿La lista llegó por WhatsApp, correo o Excel?'}</span>
+      <${BotonPegar} db=${db} modo="precios" texto=${pegado ? 'Pegar otra lista' : 'Pegar lista de precios'} titulo="Pegar la lista de precios del proveedor" boton="Revisar en la captura" onListo=${pegar} />
+    </div>
 
     ${rev ? html`
       <div class="tarjeta">
         <div class="rejilla3">
           <${Campo} t="Fecha de la lista"><input type="date" value=${fecha} onInput=${(e) => setFecha(e.target.value)} /><//>
           <${Campo} t="Folio"><input value=${folio} onInput=${(e) => setFolio(e.target.value)} /><//>
-          <${Campo} t="Subtotal del PDF (para cuadrar)"><${NumInput} value=${subtotal} onInput=${setSubtotal} /><//>
+          ${pegado ? html`<${Campo} t="Origen"><input value="Lista pegada" disabled /><//>` : html`<${Campo} t="Subtotal del PDF (para cuadrar)"><${NumInput} value=${subtotal} onInput=${setSubtotal} /><//>`}
         </div>
       </div>
 
@@ -114,9 +133,9 @@ export function Captura({ db, calc, recargar, ir }) {
         { t: 'Precios listos para cargar', v: carga.precios.length, c: 'verde' },
         { t: 'Productos nuevos', v: rev.resumen.nuevos, c: rev.resumen.nuevos ? 'azul' : '' },
         { t: incluirDudosos ? 'Dudosos (se cargan)' : 'Dudosos (no se cargan)', v: rev.resumen.dudosos, c: rev.resumen.dudosos ? 'ambar' : '' },
-        { t: cuadra === null ? 'Sin subtotal para cuadrar' : cuadra ? 'Cuadra con el PDF' : 'No cuadra con el PDF', v: cuadra === null ? '—' : cuadra ? 'Sí' : fmt.money(dif), c: cuadra === null ? 'gris' : cuadra ? 'verde' : 'rojo' },
+        ...(pegado ? [] : [{ t: cuadra === null ? 'Sin subtotal para cuadrar' : cuadra ? 'Cuadra con el PDF' : 'No cuadra con el PDF', v: cuadra === null ? '—' : cuadra ? 'Sí' : fmt.money(dif), c: cuadra === null ? 'gris' : cuadra ? 'verde' : 'rojo' }]),
       ]} />
-      <p class="nota">${rev.resumen.yaCargados} ya estaban cargados · ${rev.resumen.ignoradas} ignorados o inválidos · importe de la lista ${fmt.money(rev.resumen.importeLista)}</p>
+      <p class="nota">${rev.resumen.yaCargados} ya estaban cargados · ${rev.resumen.ignoradas} ignorados o inválidos${pegado ? '' : ` · importe de la lista ${fmt.money(rev.resumen.importeLista)}`}</p>
       ${!fecha ? html`<div class="aviso rojo">Captura la fecha de la lista.</div>`
         : cuadra === false ? html`<div class="aviso rojo">La suma de los renglones no da el subtotal del PDF. Puede faltar un renglón: revisa antes de cargar.</div>`
         : rev.resumen.dudosos ? html`<div class="aviso ambar">Revisa los precios dudosos: cambiaron más de ${fmt.pct(db.config.alerta_salto, 0)} contra el último registrado.</div>`
@@ -148,7 +167,7 @@ export function Captura({ db, calc, recargar, ir }) {
     ` : null}
 
     <h3 class="sec-t">Últimas cargas</h3>
-    <${Tabla} filas=${ultimas} clave=${(c) => c.id} vacio="Aún no hay cargas desde PDF."
+    <${Tabla} filas=${ultimas} clave=${(c) => c.id} vacio="Aún no hay cargas."
       cols=${[
         { k: 'fecha', t: 'Fecha', f: 'fecha' }, { k: 'folio', t: 'Folio', principal: true }, { k: 'archivo', t: 'Archivo' },
         { k: 'n_precios', t: 'Precios', f: 'num' },
