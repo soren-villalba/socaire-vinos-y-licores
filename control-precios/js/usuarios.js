@@ -2,6 +2,7 @@
 // Los permisos los decide la base (migraciones/2026-12-29_usuarios.sql). Las cuentas y contraseñas las crea la función
 // "usuarios" de Supabase (supabase/functions/usuarios), porque necesitan una llave que nunca debe llegar a la página.
 import { html, useState, useEffect, Cab, Tabla, Campo, Modal, intentar, toast, confirmar } from './ui.js';
+import { porCliente } from './ubicaciones.js';
 
 const falla = (m) => { throw new Error(m); };
 export function apiUsuarios(sb) {
@@ -66,6 +67,7 @@ function Editor({ d, x, api, onCerrar, onGuardado, onEntrega, onClave, onQuitar 
   // En los dos sistemas: una fila por sucursal, con "No entra", Operador o Administrador.
   const filas = (lugares, tengo) => lugares.map((u) => ({ id: u.id, rol: (tengo.find((y) => y.id === u.id) || {}).rol || null }));
   const [p, setP] = useState(() => ({ ...VACIA, ...x, activo: !x || !x.barra.length || x.barra.some((y) => y.activo), barra: filas(d.ubicaciones, x ? x.barra : []), cocinas: filas(d.cocinas, x ? x.cocinas : []) }));
+  const [abiertos] = useState(() => new Set([...d.ubicaciones.filter((u) => x && x.barra.some((y) => y.id === u.id)), ...d.cocinas.filter((u) => x && x.cocinas.some((y) => y.id === u.id))].map((u) => u.cliente_id)));
   const [creada, setCreada] = useState(null), [ocupado, setOcupado] = useState(false);
   const correo = p.correo.trim().toLowerCase();
   const poner = (k, id, rol) => setP({ ...p, [k]: p[k].map((c) => (c.id === id ? { id, rol } : c)) });
@@ -88,7 +90,11 @@ function Editor({ d, x, api, onCerrar, onGuardado, onEntrega, onClave, onQuitar 
     setOcupado(false);
   };
   const boton = (on, t, f, off) => html`<button type="button" class=${'fbtn' + (on ? ' on' : '')} aria-pressed=${on} disabled=${off} onClick=${f}>${t}</button>`;
-  const lugares = (k, xs, yo) => xs.map((c) => { const r = p[k].find((y) => y.id === c.id).rol;
+  // Con varios clientes, las tiendas van bajo su cliente; se abre solo el que la persona ya usa.
+  const varios = (d.clientes || []).length > 1;
+  const lugares = (k, xs, yo) => (!varios ? tiendas(k, xs, yo) : porCliente(d.clientes, xs).map((g) => { const n = g.tiendas.filter((t) => p[k].find((y) => y.id === t.id).rol).length;
+    return html`<details class="usr-cli" key=${g.id} open=${abiertos.has(g.id)}><summary>${g.nombre}<small class="tenue">${n ? `${n} de ${g.tiendas.length} ${g.tiendas.length === 1 ? 'tienda' : 'tiendas'}` : 'No entra'}</small></summary>${tiendas(k, g.tiendas, yo)}</details>`; }));
+  const tiendas = (k, xs, yo) => xs.map((c) => { const r = p[k].find((y) => y.id === c.id).rol;
     return html`<div class="usr-coc"><span>${c.nombre}</span><div class="filtro">${[[null, 'No entra'], ['operador', 'Operador'], ['admin', 'Administrador']].map(([v, t]) => boton(r === v, t, () => poner(k, c.id, v), yo && r === 'admin' && v !== 'admin'))}</div></div>`; });
   return html`<${Modal} titulo=${nueva ? 'Nueva persona' : x.nombre || x.correo} onCerrar=${onCerrar} ancho="560px"><form class="usr-forma" onSubmit=${guardar}>
     <div class="rejilla2"><${Campo} t="Nombre"><input value=${p.nombre || ''} required onInput=${(e) => setP({ ...p, nombre: e.target.value })} /><//>

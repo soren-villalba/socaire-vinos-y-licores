@@ -35,7 +35,7 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 - Código único de 16 dígitos Code 128-C = cuenta(4)+sitio(2)+consecutivo(9)+verificador GS1 mod 10. Etiquetar al vender (híbrido). Si la pistola falla, volver a EAN-13 (`cp_ean13_interno`).
 - Bitácora `cp_unidad_movs` append-only (inmutable). Botella con historial no se borra. Regla de oro: botella con etiqueta Socaire → escanear siempre la etiqueta.
 - Traspasos entre ubicaciones (`cp_ubicaciones`, `cp_traspasos`, `cp_traspaso_items`, `cp_traspaso_unidades`); con una sola ubicación la app se ve igual.
-- Comunicación entre sistemas solo entre empresas (remisión digital). Multi-tenant: fase B, en COPIA del proyecto.
+- Comunicación entre sistemas solo entre empresas (remisión digital). Varios clientes: en un solo sistema (ver Clientes), ya no en copias del proyecto (decisión de Soren, 2026-12-30).
 
 ## Control por peso (botellas abiertas en barra, 2026-11-22; decisiones del usuario, no rediscutir)
 - Lógica en `js/peso.js` (pruebas `tests/peso.test.mjs`), pantallas en `js/vistas/peso.js`, migración `migraciones/2026-11-22_control_por_peso.sql` (la base recalcula todo con disparadores).
@@ -68,7 +68,15 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 - Cuentas y contraseñas: función de Supabase `supabase/functions/usuarios` (se pega en el panel; "Verify JWT" apagado porque revisa sola con `cp_usr_puede`). No cambia la contraseña de quien también entra a algo que quien pide no administra, ni la de una cuenta que ya existía.
 - Contraseña temporal: marca `cambiar_clave` en la cuenta; al entrar se pide una propia.
 
+## Clientes (2026-12-31)
+- Un solo sistema, una base y un sitio para todos: cliente → tiendas → usuarios, como Wansoft (pedido de Soren). Migración `migraciones/2026-12-31_clientes.sql`; pantalla Barra → Clientes (`js/vistas/clientes.js`), solo para Control de precios.
+- `cp_clientes`; una tienda es una `cp_ubicaciones`, una `coc_cocinas` o las dos con el mismo nombre dentro del cliente. `cliente_id` es obligatorio en ambas; si falta al insertar, lo pone el disparador `cp_poner_cliente`.
+- El aislamiento lo dan los permisos por tienda (`cp_accesos`, `coc_accesos`). Tabla o función nueva que se comparta entre sucursales = llevar `cliente_id` y filtrar por él. Items y recetas de Wansoft de Barra son por cliente; el catálogo de botellas y sus códigos (sin precios) es común a propósito.
+- Los nombres de tienda en Barra son únicos en todo el sistema (el respaldo las busca por nombre); en Cocina, por cliente.
+- `cp_cliente` en localStorage = cliente elegido en Items y Recetas. El reporte de Wansoft abierto es de un cliente y se cierra al cambiar a otro.
+
 ## Pendiente (por decisión del usuario: esperar)
+- Aplicar `migraciones/2026-12-31_clientes.sql`, después de `2026-12-29_usuarios_tres_permisos.sql` (incluye la carga rápida de Cocina). Sin ella todo sigue como antes y la pantalla Clientes solo muestra un aviso.
 - Aplicar `migraciones/2026-12-29_usuarios.sql`, `2026-12-29_usuarios_barra_roles.sql` y `2026-12-29_usuarios_tres_permisos.sql` (después de las de Cocina) e instalar la función `usuarios` en Supabase. Sin eso, la pantalla Usuarios solo muestra un aviso.
 - Aplicar `migraciones/2026-12-29_cocina.sql` en la base real (sin ella, `/cocina/` solo funciona con `?demo`).
 - Aplicar `migraciones/2026-12-29_cocina_carga_rapida.sql`, después de la anterior (sin ella, Cocina funciona pero abre más lento).

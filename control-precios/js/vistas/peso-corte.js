@@ -7,7 +7,7 @@ import { TOLERANCIA } from '../peso.js';
 import { unirItems, faltaEn, consumosDe, armarGrupos } from '../wansoft.js';
 import { buscarCodigo } from './inventario.js';
 import { CampoUbicacion, useUbicacion } from './ubicacion-ui.js';
-import { hayVariasUbicaciones, ubicacionPrincipal, ubDeBotella, capturasDe } from '../ubicaciones.js';
+import { hayVariasUbicaciones, ubicacionPrincipal, ubDeBotella, capturasDe, clienteDeUbicacion, deCliente } from '../ubicaciones.js';
 import { n1, shotCfg, periodo, useReporte, useSugeridor, SubirReporte, EditorItem, SinWansoft } from './wansoft.js';
 
 const diaSiguiente = (iso) => new Date(Date.parse(iso) + 864e5).toISOString().slice(0, 10);
@@ -18,7 +18,9 @@ const ESTADO = {
 };
 
 function PesoCorte_({ db, cfg, recargar, ir }) {
-  const [reporte, setReporte] = useReporte();
+  const [ub, setUb] = useUbicacion(db, 'peso');
+  const cliente = clienteDeUbicacion(db, ub);
+  const [reporte, setReporte] = useReporte(cliente);
   const [editar, setEditar] = useState(null);
   const [escritos, setPesos] = useState({});
   const capturas = useMemo(() => capturasDe(db, 'peso'), [db.capturas]); // lo que ya pesó el operador
@@ -27,7 +29,6 @@ function PesoCorte_({ db, cfg, recargar, ir }) {
   const [guardadas, setGuardadas] = useState([]); // botellas ya guardadas con este reporte: no se vuelven a contar
   const [folio, setFolio] = useState(folioDe(reporte));
   const [fecha, setFecha] = useState(hoyISO());
-  const [ub, setUb] = useUbicacion(db, 'peso');
   const [guardando, setGuardando] = useState(false);
 
   const tolerancia = Number.isFinite(cfg.peso_tolerancia) ? cfg.peso_tolerancia : TOLERANCIA;
@@ -37,7 +38,7 @@ function PesoCorte_({ db, cfg, recargar, ir }) {
     return db.botellas_peso.filter((b) => b.estado === 'En barra' && (!varias || ubDeBotella(b, principal) === ub))
       .sort((a, b) => String(a.producto || a.sku).localeCompare(String(b.producto || b.sku), 'es') || a.id - b.id);
   }, [db.botellas_peso, db.ubicaciones, ub]);
-  const items = useMemo(() => (reporte ? unirItems(reporte.items, db.wansoft_items, db.wansoft_recetas).filter((x) => x.cantidad) : []), [reporte, db.wansoft_items, db.wansoft_recetas]);
+  const items = useMemo(() => (reporte ? unirItems(reporte.items, deCliente(db.wansoft_items, cliente), deCliente(db.wansoft_recetas, cliente)).filter((x) => x.cantidad) : []), [reporte, cliente, db.wansoft_items, db.wansoft_recetas]);
   const consumos = useMemo(() => consumosDe(items.filter((x) => !faltaEn(x))), [items]);
   const grupos = useMemo(() => armarGrupos({ botellas: botellas.filter((b) => !guardadas.includes(b.id)), pesajes: db.pesajes, consumos, pesos, tolerancia }),
     [botellas, guardadas, db.pesajes, consumos, pesos, tolerancia]);
@@ -59,6 +60,8 @@ function PesoCorte_({ db, cfg, recargar, ir }) {
   const hueco = reporte && reporte.desde ? conPeso.filter((x) => reporte.desde > diaSiguiente(x.u)) : [];
   const repetido = folio.trim() && filasListas.some((f) => db.pesajes.some((p) => p.botella_id === f.botella.id && p.folio_wansoft === folio.trim()));
 
+  // El reporte es de un cliente: al pasar a una barra de otro, se cierra.
+  const cambiarUb = (id) => { if (clienteDeUbicacion(db, id) !== cliente) { setFolio(''); setGuardadas([]); } setUb(id); };
   const abrir = (r) => { setReporte(r); setFolio(folioDe(r)); setGuardadas([]); };
   const escanear = (codigo) => {
     const x = buscarCodigo(db, codigo);
@@ -96,7 +99,7 @@ function PesoCorte_({ db, cfg, recargar, ir }) {
       <div class="rejilla2">
         <${Campo} t="Corte o folio de Wansoft"><input value=${folio} onInput=${(e) => setFolio(e.target.value)} /><//>
         <${Campo} t="Fecha"><input type="date" value=${fecha} onInput=${(e) => setFecha(e.target.value)} /><//>
-        <${CampoUbicacion} db=${db} value=${ub} onChange=${setUb} t="Barra / ubicación" />
+        <${CampoUbicacion} db=${db} value=${ub} onChange=${cambiarUb} t="Barra / ubicación" />
       </div>
       <${SubirReporte} onListo=${abrir} chico=${!!reporte} t=${reporte ? 'Cambiar el reporte' : undefined} />
       ${reporte ? html`<div class="corte-leido">
@@ -130,7 +133,7 @@ function PesoCorte_({ db, cfg, recargar, ir }) {
     ${repetido ? html`<div class="aviso ambar">Alguna de estas botellas ya tiene un pesaje con el corte ${folio.trim()}. Si lo guardas otra vez, sus shots se cuentan dos veces.</div>` : null}
     <div class="barra-accion"><button class="btn" disabled=${guardando || !reporte || faltan.length > 0 || !listos.length} onClick=${guardar}>${guardando ? 'Guardando…' : `Guardar pesajes (${filasListas.length})`}</button>
       ${conMerma ? html`<span class="corte-merma neg">${conMerma} con merma</span>` : null}</div>
-    ${editar ? html`<${EditorItem} x=${editar} db=${db} cfg=${cfg} sugerir=${sugerir} recargar=${recargar} onCerrar=${() => setEditar(null)} />` : null}
+    ${editar ? html`<${EditorItem} x=${editar} cliente=${cliente} db=${db} cfg=${cfg} sugerir=${sugerir} recargar=${recargar} onCerrar=${() => setEditar(null)} />` : null}
   </div>`;
 }
 

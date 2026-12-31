@@ -7,6 +7,10 @@ import { Reporte } from './vistas/reporte.js';
 import { Config } from './vistas/config.js';
 import { MiClave } from '../../js/usuarios.js';
 
+/** Cocinas del menú. Con varios clientes van agrupadas: dos clientes pueden tener una tienda con el mismo nombre. */
+const Opciones = ({ cocinas, cid }) => { const op = (c) => html`<option key=${c.id} value=${c.id} selected=${c.id === cid}>${c.nombre}</option>`, cl = [...new Set(cocinas.map((c) => c.cliente || ''))].sort((a, b) => a.localeCompare(b, 'es'));
+  return cl.length < 2 ? cocinas.map(op) : cl.map((k) => html`<optgroup key=${k} label=${k || 'Sin cliente'}>${cocinas.filter((c) => (c.cliente || '') === k).map(op)}</optgroup>`); };
+
 /** Logo Univector: una imagen para fondo claro y otra para oscuro; css/cocina.css muestra la que toca. */
 const LogoCocina = ({ ancho }) => ['logo', 'logo-oscuro'].map((n, i) => html`<img key=${n} class=${i ? 'logo-coc oscuro' : 'logo-coc'} src=${`img/${n}.png`} width=${ancho} height=${Math.round(ancho / 4)} alt="Univector Consultores" />`);
 
@@ -83,7 +87,7 @@ function App({ api }) {
     <button class="saltar" onClick=${() => document.getElementById('contenido').focus()}>Saltar al contenido</button>
     <aside class=${'lateral' + (menu ? ' abierto' : '')} aria-label="Menú"><${BotonPanel} />
       <a class="marca" href=${'#/' + permitidas[0]}><${LogoCocina} ancho=${188} /><small>Inventario de cocina</small></a>
-      ${cocinas.length > 1 ? html`<label class="campo sel-cocina"><span>Cocina</span><select value=${cid} onChange=${(e) => elegirCocina(Number(e.target.value))}>${cocinas.map((c) => html`<option value=${c.id} selected=${c.id === cid}>${c.nombre}</option>`)}</select></label>` : html`<div class="nom-cocina">${cocina.nombre}</div>`}
+      ${cocinas.length > 1 ? html`<label class="campo sel-cocina"><span>Cocina</span><select value=${cid} onChange=${(e) => elegirCocina(Number(e.target.value))}><${Opciones} cocinas=${cocinas} cid=${cid} /></select></label>` : html`<div class="nom-cocina">${cocina.nombre}</div>`}
       <nav>${MENU[rol].map(([g, xs]) => html`<div class="grupo"><div class="grupo-t">${g}</div>${xs.map((k) => html`<a href=${'#/' + k} class=${k === r ? 'on' : ''} aria-current=${k === r ? 'page' : null}><${Icono} n=${RUTAS[k].i} />${RUTAS[k].t}</a>`)}</div>`)}</nav>
       <${TemaSwitch} />
       <div class="usuario suc-usuario"><small>${usuario.email}</small>${api.demo ? null : html`${barra ? html`<a class="btn mini sec" href="../">Ir a Barra</a>` : null}<button class="btn mini sec" onClick=${() => setClave(true)}>Mi contraseña</button><button class="btn mini sec" onClick=${() => api.salir()}><${Icono} n="salir" t=${15} />Salir</button>`}</div>

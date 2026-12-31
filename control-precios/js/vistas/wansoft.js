@@ -5,11 +5,14 @@ import { rpc, xlsx } from '../datos.js';
 import { round } from '../calc.js';
 import { SHOT_ML } from '../peso.js';
 import { leerLibro, unirItems, faltaEn, sugeridor } from '../wansoft.js';
+import { deCliente } from '../ubicaciones.js';
+import { useCliente, CampoCliente } from './ubicacion-ui.js';
 
 export const n1 = (v) => { const x = round(v, 1); return fmt.num(x, Number.isInteger(x) ? 0 : 1); };
 export const shotCfg = (cfg) => (cfg.shot_ml > 0 ? cfg.shot_ml : SHOT_ML);
 const nombreProd = (db, sku) => (db.productos.find((p) => p.sku === sku) || {}).producto || sku;
-const guardarItems = (items) => rpc('cp_wansoft_guardar', { p_items: items.map(({ clave, nombre, grupo, contar, receta }) => ({ clave, nombre, grupo, contar, ...(receta ? { receta } : {}) })) });
+// cliente null: la base aún no separa clientes y su función no conoce ese dato.
+const guardarItems = (items, cliente) => rpc('cp_wansoft_guardar', { ...(cliente ? { p_cliente: cliente } : {}), p_items: items.map(({ clave, nombre, grupo, contar, receta }) => ({ clave, nombre, grupo, contar, ...(receta ? { receta } : {}) })) });
 
 /** Aviso cuando la base aún no tiene las tablas de Wansoft. */
 export const SinWansoft = ({ titulo }) => html`<div><${Cab} titulo=${titulo} />
@@ -17,10 +20,11 @@ export const SinWansoft = ({ titulo }) => html`<div><${Cab} titulo=${titulo} />
     <span class="mono">migraciones/2026-12-28_items_y_recetas_wansoft.sql</span> en Supabase y recargar esta página. Si ya se aplicó y el aviso sigue, vuelve a ejecutar el archivo completo: también da el permiso de acceso.</div></div>`;
 
 // El reporte abierto se conserva al cambiar de pestaña (no se guarda en la base ni en el equipo).
+// Es de un cliente: al cambiar de cliente deja de verse, para no guardarle a uno los items de otro.
 let abierto = null;
-export function useReporte() {
-  const [r, setR] = useState(abierto);
-  return [r, (x) => { abierto = x; setR(x); }];
+export function useReporte(cliente) {
+  const [, setR] = useState(abierto);
+  return [abierto && abierto.cliente === cliente ? abierto.r : null, (r) => { abierto = { r, cliente }; setR(abierto); }];
 }
 
 /** Botón para elegir el Excel de Wansoft. onListo recibe { archivo, sucursal, desde, hasta, items }. */
@@ -49,7 +53,7 @@ const textoReceta = (db, x) => x.receta.map((r) => `${nombreProd(db, r.sku)} (${
 const Estado = ({ x }) => { const f = faltaEn(x); return html`<span class=${'badge ' + (f ? 'ambar' : x.contar ? 'verde' : 'gris')}>${f === 'decidir' ? 'Por decidir' : f === 'receta' ? 'Falta receta' : x.contar ? 'Se cuenta' : 'No se cuenta'}</span>`; };
 
 /** Receta de un item: qué productos se descuentan y cuántos ml de cada uno por venta. */
-export function EditorItem({ x, db, cfg, sugerir, onCerrar, recargar }) {
+export function EditorItem({ x, cliente, db, cfg, sugerir, onCerrar, recargar }) {
   const shot = shotCfg(cfg);
   const inicial = () => {
     if (x.receta.length) return x.receta;
@@ -61,7 +65,7 @@ export function EditorItem({ x, db, cfg, sugerir, onCerrar, recargar }) {
   const cambia = (id, c) => setFilas((fs) => fs.map((f) => (f.id === id ? { ...f, ...c } : f)));
   const enviar = async (cambios, ok) => {
     setGuardando(true);
-    const r = await intentar(() => guardarItems([{ ...x, receta: undefined, ...cambios }]), ok);
+    const r = await intentar(() => guardarItems([{ ...x, receta: undefined, ...cambios }], cliente), ok);
     if (r !== undefined) await recargar(['wansoft']);
     setGuardando(false);
     if (r !== undefined) onCerrar();
@@ -87,12 +91,12 @@ export function EditorItem({ x, db, cfg, sugerir, onCerrar, recargar }) {
 }
 
 /** Lista de coincidencias completas con el Catálogo, para aceptarlas juntas (1 shot por venta). */
-function Sugerencias({ lista, db, cfg, onCerrar, recargar }) {
+function Sugerencias({ lista, cliente, db, cfg, onCerrar, recargar }) {
   const [filas, setFilas] = useState(lista);
   const [guardando, setGuardando] = useState(false);
   const aceptar = async () => {
     setGuardando(true);
-    const r = await intentar(() => guardarItems(filas.map(({ x, s }) => ({ ...x, contar: true, receta: [{ sku: s.sku, ml: s.doble ? 2 * shotCfg(cfg) : null }] }))), `${filas.length} recetas guardadas`);
+    const r = await intentar(() => guardarItems(filas.map(({ x, s }) => ({ ...x, contar: true, receta: [{ sku: s.sku, ml: s.doble ? 2 * shotCfg(cfg) : null }] })), cliente), `${filas.length} recetas guardadas`);
     if (r !== undefined) await recargar(['wansoft']);
     setGuardando(false);
     if (r !== undefined) onCerrar();
@@ -109,7 +113,9 @@ export const useSugeridor = (db) => useMemo(() => sugeridor(db.productos, (db.bo
 
 // ---------- Items ----------
 function WansoftItems_({ db, cfg, recargar }) {
-  const [reporte, setReporte] = useReporte();
+  const [cliente, setCliente] = useCliente(db);
+  const [reporte, setReporte] = useReporte(cliente);
+  const guardados = useMemo(() => [deCliente(db.wansoft_items, cliente), deCliente(db.wansoft_recetas, cliente)], [db.wansoft_items, db.wansoft_recetas, cliente]);
   const [tipo, setTipo] = useState('licor');
   const [estado, setEstado] = useState('todos');
   const [grupo, setGrupo] = useState('');
@@ -117,7 +123,7 @@ function WansoftItems_({ db, cfg, recargar }) {
   const [editar, setEditar] = useState(null);
   const [verSug, setVerSug] = useState(false);
   const sugerir = useSugeridor(db);
-  const items = useMemo(() => unirItems(reporte ? reporte.items : [], db.wansoft_items, db.wansoft_recetas), [reporte, db.wansoft_items, db.wansoft_recetas]);
+  const items = useMemo(() => unirItems(reporte ? reporte.items : [], ...guardados), [reporte, guardados]);
   const sugeridas = useMemo(() => items.filter((x) => faltaEn(x)).map((x) => ({ x, s: sugerir(x) })).filter((y) => y.s && y.s.seguro), [items, sugerir]);
   const deTipo = items.filter((x) => (tipo === 'todos' || x.tipo === tipo || (tipo === 'licor' && x.contar)));
   const grupos = [...new Set(deTipo.map((x) => x.grupo || ''))].sort((a, b) => a.localeCompare(b, 'es'));
@@ -128,13 +134,13 @@ function WansoftItems_({ db, cfg, recargar }) {
 
   const cargar = async (r) => {
     setReporte(r);
-    const nuevos = unirItems(r.items, db.wansoft_items, db.wansoft_recetas).filter((x) => x.cantidad !== null && !x.guardado);
+    const nuevos = unirItems(r.items, ...guardados).filter((x) => x.cantidad !== null && !x.guardado);
     if (!nuevos.length) return toast('Reporte leído: no trae items nuevos');
-    const ok = await intentar(() => guardarItems(nuevos.map((x) => ({ ...x, receta: undefined }))), `${nuevos.length} items nuevos`);
+    const ok = await intentar(() => guardarItems(nuevos.map((x) => ({ ...x, receta: undefined })), cliente), `${nuevos.length} items nuevos`);
     if (ok !== undefined) await recargar(['wansoft']);
   };
   const decidir = async (xs, contar, ok) => {
-    const r = await intentar(() => guardarItems(xs.map((x) => ({ ...x, contar, receta: undefined }))), ok);
+    const r = await intentar(() => guardarItems(xs.map((x) => ({ ...x, contar, receta: undefined })), cliente), ok);
     if (r !== undefined) await recargar(['wansoft']);
   };
   const cols = [
@@ -149,6 +155,7 @@ function WansoftItems_({ db, cfg, recargar }) {
   return html`<div>
     <${Cab} titulo="Items de Wansoft" sub="Elige qué bebidas del menú se descuentan de las botellas en barra."
       ayuda="Al subir el reporte, la página guarda los items nuevos. Las copas, cocteles y vinos por copa quedan por decidir. La comida, los refrescos, la cerveza y las botellas completas empiezan sin contarse, porque no salen de una botella que se pesa; si alguno sí, usa Contar. No se guardan ventas ni importes, solo la clave, el nombre y el grupo." />
+    <${CampoCliente} db=${db} value=${cliente} onChange=${(c) => { setCliente(c); setGrupo(''); }} />
     <${SubirReporte} onListo=${cargar} chico=${items.length > 0} t=${reporte ? `Cambiar reporte (${periodo(reporte)})` : undefined} />
     ${items.length ? html`
       ${sugeridas.length ? html`<div class="aviso">${sugeridas.length === 1 ? 'Reconocí 1 copa' : `Reconocí ${sugeridas.length} copas`} que ya están en tu Catálogo. <button class="enlace" onClick=${() => setVerSug(true)}>Revisar y aceptar</button></div>` : null}
@@ -165,25 +172,28 @@ function WansoftItems_({ db, cfg, recargar }) {
       </div>
       <${Tabla} cols=${cols} filas=${vista} clave=${(x) => x.clave} onFila=${setEditar} vacio="Ningún item con estos filtros." />`
     : html`<div class="vacio">Sube un reporte de Ventas por sucursal para traer el menú.</div>`}
-    ${editar ? html`<${EditorItem} x=${editar} db=${db} cfg=${cfg} sugerir=${sugerir} recargar=${recargar} onCerrar=${() => setEditar(null)} />` : null}
-    ${verSug ? html`<${Sugerencias} lista=${sugeridas} db=${db} cfg=${cfg} recargar=${recargar} onCerrar=${() => setVerSug(false)} />` : null}
+    ${editar ? html`<${EditorItem} x=${editar} cliente=${cliente} db=${db} cfg=${cfg} sugerir=${sugerir} recargar=${recargar} onCerrar=${() => setEditar(null)} />` : null}
+    ${verSug ? html`<${Sugerencias} lista=${sugeridas} cliente=${cliente} db=${db} cfg=${cfg} recargar=${recargar} onCerrar=${() => setVerSug(false)} />` : null}
   </div>`;
 }
 
 // ---------- Recetas ----------
 function Recetas_({ db, cfg, recargar, ir }) {
-  const [reporte] = useReporte();
+  const [cliente, setCliente] = useCliente(db);
+  const [reporte] = useReporte(cliente);
+  const guardados = useMemo(() => [deCliente(db.wansoft_items, cliente), deCliente(db.wansoft_recetas, cliente)], [db.wansoft_items, db.wansoft_recetas, cliente]);
   const [ver, setVer] = useState('listas');
   const [busca, setBusca] = useState('');
   const [editar, setEditar] = useState(null);
   const sugerir = useSugeridor(db);
-  const items = useMemo(() => unirItems(reporte ? reporte.items : [], db.wansoft_items, db.wansoft_recetas).filter((x) => x.contar !== false), [reporte, db.wansoft_items, db.wansoft_recetas]);
+  const items = useMemo(() => unirItems(reporte ? reporte.items : [], ...guardados).filter((x) => x.contar !== false), [reporte, guardados]);
   const faltan = items.filter((x) => faltaEn(x)), listas = items.filter((x) => !faltaEn(x));
   const q = busca.trim().toLowerCase();
   const vista = (ver === 'faltan' ? faltan : listas).filter((x) => !q || `${x.nombre} ${textoReceta(db, x)}`.toLowerCase().includes(q));
   return html`<div>
     <${Cab} titulo="Recetas" sub="Qué licores y cuántos ml lleva cada bebida."
       ayuda="Por cada venta en Wansoft se descuentan estos ml de la botella en barra. Una copa sencilla lleva un producto; un coctel puede llevar varios. Si dejas vacíos los ml, se toma un shot del tamaño configurado en la botella." />
+    <${CampoCliente} db=${db} value=${cliente} onChange=${setCliente} />
     ${!items.length ? html`<div class="vacio">Todavía no hay bebidas que se cuenten. <button class="enlace" onClick=${() => ir('peso-items')}>Sube el reporte en Items de Wansoft</button>.</div>` : html`
       <${Filtro} valor=${ver} onCambio=${setVer} opciones=${[{ v: 'listas', t: `Con receta (${listas.length})` }, { v: 'faltan', t: `Sin receta (${faltan.length})` }]} />
       <div class="items-filtros"><${Campo} t="Buscar"><input value=${busca} onInput=${(e) => setBusca(e.target.value)} placeholder="Bebida o licor" /><//></div>
@@ -191,7 +201,7 @@ function Recetas_({ db, cfg, recargar, ir }) {
         { k: 'nombre', t: 'Bebida', principal: true }, { k: 'grupo', t: 'Grupo' },
         { k: 'receta', t: 'Licores por venta', v: (x) => textoReceta(db, x), f: (v) => v || html`<span class="badge ambar">Falta receta</span>` },
         ...(reporte ? [{ k: 'cantidad', t: 'Vendidos', f: 'cant' }] : [])]} />`}
-    ${editar ? html`<${EditorItem} x=${editar} db=${db} cfg=${cfg} sugerir=${sugerir} recargar=${recargar} onCerrar=${() => setEditar(null)} />` : null}
+    ${editar ? html`<${EditorItem} x=${editar} cliente=${cliente} db=${db} cfg=${cfg} sugerir=${sugerir} recargar=${recargar} onCerrar=${() => setEditar(null)} />` : null}
   </div>`;
 }
 

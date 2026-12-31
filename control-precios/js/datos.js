@@ -27,6 +27,7 @@ const ORDEN = {
   cp_wansoft_items: 'clave',
   cp_wansoft_recetas: 'clave',
   cp_capturas: 'clave',
+  cp_clientes: 'nombre',
 };
 
 // Lee una tabla completa, de 1000 en 1000.
@@ -82,9 +83,10 @@ export const GRUPOS = {
   traspasos: ['cp_ubicaciones', 'cp_traspasos', 'cp_traspaso_items', 'cp_traspaso_unidades'],
   peso: ['cp_densidades', 'cp_botellas_peso', 'cp_pesajes', 'cp_capturas'],
   wansoft: ['cp_wansoft_items', 'cp_wansoft_recetas'],
+  clientes: ['cp_clientes'],
 };
 // Tablas de funciones nuevas: si la base aún no tiene su migración, la app sigue funcionando (quedan en null).
-const OPCIONALES = new Set(['cp_capturas', 'cp_densidades', 'cp_botellas_peso', 'cp_pesajes', 'cp_wansoft_items', 'cp_wansoft_recetas']);
+const OPCIONALES = new Set(['cp_capturas', 'cp_densidades', 'cp_botellas_peso', 'cp_pesajes', 'cp_wansoft_items', 'cp_wansoft_recetas', 'cp_clientes']);
 async function leerOpcional(t) {
   try { return normalizar(t, await leerTabla(t)); } catch (e) {
     if (OPCIONALES.has(t)) { console.warn(`${t}: falta la migración (${e.message})`); return null; }
