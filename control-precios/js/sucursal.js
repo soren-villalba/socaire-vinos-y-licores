@@ -3,7 +3,7 @@
 // Operador: solo pesa. Administrador: da de alta botellas, compara contra Wansoft, configura items y recetas y maneja a su gente.
 // La base entrega los datos ya filtrados y sin costos (cp_suc_cargar); no tienen permiso de leer ninguna tabla. Al operador
 // ni siquiera le manda pesajes ni ventas: no poner aquí nada que revele cuánto debería haber.
-import { html, useState, useEffect, useRef, Toasts, toast, Logo, Icono, Confirmaciones, TemaSwitch, BotonPanel, Pestanas, Tabla, Cab, intentar } from './ui.js';
+import { html, useState, useEffect, useRef, Toasts, toast, Logo, Icono, Confirmaciones, TemaSwitch, BotonPanel, CambioApp, MenuCuenta, Pestanas, Tabla, Cab, intentar } from './ui.js';
 import { sb, rpc, enSucursal } from './datos.js';
 import { capturasDe } from './ubicaciones.js';
 import { buscarCodigo, CampoEscaneo, pitido } from './vistas/inventario.js';
@@ -89,13 +89,13 @@ export function Sucursal({ sesion, ubicaciones, cocina, ruta }) {
   const props = { db, cfg: db.config, recargar, ub, sub: resto.join('/'), ir: (x) => { location.hash = '#/' + x; } };
   const menu = operador ? [['pesar', 'Pesar', 'botella', true]]
     : [['peso-botellas', 'Control por peso', 'botella', R.peso], ...(db.rol ? [['usuarios', 'Usuarios', 'usuarios', r === 'usuarios']] : [])];
-  const cuenta = html`${cocina ? html`<a class="btn mini sec" href="cocina/">Ir a Cocina</a>` : null}<button class="btn mini sec" onClick=${() => setClave(true)}>Mi contraseña</button><button class="btn mini sec" onClick=${salir}><${Icono} n="salir" t=${15} />Salir</button>`;
+  const cuenta = html`<${MenuCuenta} correo=${sesion.user.email} onClave=${() => setClave(true)} onSalir=${salir} />`, cambio = cocina ? html`<${CambioApp} en="barra" />` : null;
   const selector = ubicaciones.length > 1 ? html`<label class="campo sel-cocina"><span>Sucursal</span><select value=${ub} onChange=${(e) => elegir(Number(e.target.value))}>${ubicaciones.map((u) => html`<option value=${u.id} selected=${u.id === ub}>${u.nombre}</option>`)}</select></label>` : null;
   return html`<div class="app"><button class="saltar" onClick=${() => document.getElementById('contenido').focus()}>Saltar al contenido</button>
-    <aside class="lateral" aria-label="Menú"><${BotonPanel} /><a class="marca" href=${'#/' + permitidas[0]}><${Logo} ancho=${188} /><small>${nombre}</small></a>${selector}
+    <aside class="lateral" aria-label="Menú"><${BotonPanel} /><a class="marca" href=${'#/' + permitidas[0]}><${Logo} ancho=${188} /><small>${nombre}</small></a>${cambio}${selector}
       <nav><div class="grupo">${menu.map(([k, t, i, on]) => html`<a href=${'#/' + k} class=${on ? 'on' : ''}><${Icono} n=${i} />${t}</a>`)}</div></nav>
-      <${TemaSwitch} /><div class="usuario suc-usuario"><small>${sesion.user.email}</small>${cuenta}</div></aside>
-    <main class="contenido" id="contenido" tabIndex="-1"><div class="suc-movil">${selector || html`<b>${nombre}</b>`}<span>${cuenta}</span></div>
+      <${TemaSwitch} />${cuenta}</aside>
+    <main class="contenido" id="contenido" tabIndex="-1"><div class="suc-movil">${selector || html`<b>${nombre}</b>`}${cuenta}${cambio}</div>
       ${R.peso && !operador ? html`<${Pestanas} etiqueta="Control por peso" items=${PESO.map((k) => ({ href: '#/' + k, t: RUTAS[k].t, on: k === r }))} />` : null}
       <${R.V} ...${props} key=${r + ub} /></main>
     <nav class="barra-movil" style=${`grid-template-columns:repeat(${menu.length},1fr)`} aria-label="Accesos rápidos">${menu.map(([k, t, i, on]) => html`<a href=${'#/' + k} class=${on ? 'on' : ''}><${Icono} n=${i} t=${21} /><small>${{ 'peso-botellas': 'Peso' }[k] || t}</small></a>`)}</nav>

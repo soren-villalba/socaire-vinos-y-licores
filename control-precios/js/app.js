@@ -1,5 +1,5 @@
 // Aplicación: inicio de sesión, carga de datos, menú y navegación.
-import { html, render, useState, useEffect, useMemo, Toasts, toast, Logo, Icono, Confirmaciones, TemaSwitch, BotonPanel, Pestanas } from './ui.js';
+import { html, render, useState, useEffect, useMemo, Toasts, toast, Logo, Icono, Confirmaciones, TemaSwitch, BotonPanel, CambioApp, MenuCuenta, Pestanas } from './ui.js';
 import { sb, cargar, miAcceso, enSucursal, GRUPOS } from './datos.js';
 import { calcularTodo, hoyISO } from './calc.js';
 import { Inicio, Tablero, ComprasDia, PreciosVenta } from './vistas/consulta.js';
@@ -187,10 +187,11 @@ function App() {
     <button class="saltar" onClick=${() => document.getElementById('contenido').focus()}>Saltar al contenido</button>
     <aside class=${'lateral' + (menu ? ' abierto' : '')} aria-label="Menú"><${BotonPanel} />
       <a class="marca" href="#/inicio"><${Logo} ancho=${188} /><small>Control de precios</small></a>
+      ${acceso && acceso.cocina ? html`<${CambioApp} en="barra" />` : null}
       <nav>${MENU.map(({ g, items }) => html`<div class="grupo"><div class="grupo-t">${g}</div>
         ${items.map(itemMenu).map((x) => html`<a href=${'#/' + x.href} class=${x.r === enMenu ? 'on' : ''}><${Icono} n=${x.i} />${x.t}</a>`)}</div>`)}</nav>
       <${TemaSwitch} />
-      <div class="usuario suc-usuario"><small>${sesion.user.email}</small><button class="btn mini sec" onClick=${() => setClave(true)}>Mi contraseña</button><button class="btn mini sec" title="Salir" onClick=${() => sb.auth.signOut()}><${Icono} n="salir" t=${15} />Salir</button></div>
+      <${MenuCuenta} correo=${sesion.user.email} onClave=${() => setClave(true)} onSalir=${() => sb.auth.signOut()} />
     </aside>
     ${menu ? html`<div class="velo" onClick=${() => setMenu(false)}></div>` : null}
     <main class="contenido" id="contenido" tabIndex="-1"><${Buscador} db=${db} calc=${calc} recargar=${recargar} hacer=${hacer} />

@@ -324,8 +324,30 @@ export function TemaSwitch() {
   const oscuro = t === 'dark';
   return html`<button class="tema-switch" role="switch" aria-checked=${oscuro} title=${oscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
     onClick=${() => aplicarTema(oscuro ? 'light' : 'dark')}>
-    <${Icono} n=${oscuro ? 'luna' : 'sol'} t=${16} /><span>Modo oscuro</span><span class="pista" aria-hidden="true"><span class="perilla"></span></span>
+    <${Icono} n=${oscuro ? 'luna' : 'sol'} /><span>Modo oscuro</span><span class="pista" aria-hidden="true"><span class="perilla"></span></span>
   </button>`;
+}
+
+/** Cambio entre Barra y Cocina, igual en las dos. Solo se pone a quien tiene acceso a ambas; en: 'barra' | 'cocina' (dónde está). */
+export function CambioApp({ en }) {
+  return html`<nav class="cambio-app" aria-label="Sistema">${[['barra', 'Barra', 'botella', '../'], ['cocina', 'Cocina', 'cubiertos', 'cocina/']].map(([k, t, i, href]) =>
+    k === en ? html`<span class="on" aria-current="true"><${Icono} n=${i} t=${16} />${t}</span>` : html`<a href=${href}><${Icono} n=${i} t=${16} />${t}</a>`)}</nav>`;
+}
+
+/** Cuenta de la persona: contraseña y salir. Se cierra al elegir, al tocar fuera o con Escape. */
+export function MenuCuenta({ correo, onClave, onSalir }) {
+  const ref = useRef();
+  useEffect(() => {
+    const cerrar = () => ref.current && ref.current.removeAttribute('open');
+    const fuera = (e) => { if (ref.current && !ref.current.contains(e.target)) cerrar(); };
+    const tecla = (e) => { if (e.key === 'Escape' && ref.current && ref.current.open) { cerrar(); ref.current.querySelector('summary').focus(); } };
+    document.addEventListener('click', fuera); document.addEventListener('keydown', tecla);
+    return () => { document.removeEventListener('click', fuera); document.removeEventListener('keydown', tecla); };
+  }, []);
+  return html`<details class="menu-mas cuenta" ref=${ref} onClick=${(e) => { if (e.target.closest('.menu-lista button')) e.currentTarget.removeAttribute('open'); }}>
+    <summary title=${correo}><${Icono} n="persona" /><span class="cuenta-correo">${correo}</span><${Icono} n="abrir" t=${15} /></summary>
+    <div class="menu-lista"><small>${correo}</small><button type="button" onClick=${onClave}><${Icono} n="llave" t=${16} />Mi contraseña</button><button type="button" onClick=${onSalir}><${Icono} n="salir" t=${16} />Salir</button></div>
+  </details>`;
 }
 
 /** Oculta o muestra el panel izquierdo (solo en pantallas anchas; en celular manda la barra de abajo). Se recuerda en este equipo. */
@@ -376,6 +398,10 @@ const ICONOS = {
   datos: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>',
   edificio: '<path d="M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M15 9h3a2 2 0 0 1 2 2v10M2 21h20M8 7h3M8 11h3M8 15h3"/>',
   usuarios: '<circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M16 4.3a4 4 0 0 1 0 7.4M22 21v-1a6 6 0 0 0-4-5.7"/>',
+  persona: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
+  llave: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.3-9.3M16 7l3 3"/>',
+  abrir: '<path d="m8 9 4-4 4 4M8 15l4 4 4-4"/>',
+  cubiertos: '<path d="M3 2v7a3 3 0 0 0 3 3h2a3 3 0 0 0 3-3V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6a2 2 0 0 0 2 2zM21 15v7"/>',
   panel: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
