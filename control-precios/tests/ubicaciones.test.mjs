@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existenciasPorUbicacion, existenciaEn, valorTraspaso, cargaTraspaso, faltaEnOrigen, resumenTraspasos, hayVariasUbicaciones, unirItems, ubDeBotella, unirUnidades, cuentaRecepcion } from '../js/ubicaciones.js';
+import { existenciasPorUbicacion, existenciaEn, valorTraspaso, cargaTraspaso, faltaEnOrigen, resumenTraspasos, hayVariasUbicaciones, unirItems, ubDeBotella, unirUnidades, cuentaRecepcion, clientesEnBarra, clienteDeUbicacion, deCliente, porCliente } from '../js/ubicaciones.js';
 import { calcExistencias } from '../js/calc.js';
 
 const ubicaciones = [{ id: 1, nombre: 'Almacén principal', principal: true, activa: true }, { id: 2, nombre: 'Norte', principal: false, activa: true }, { id: 3, nombre: 'Sur', principal: false, activa: true }];
@@ -118,4 +118,21 @@ test('resumen, una sola ubicación y unión de renglones', () => {
   assert.equal(hayVariasUbicaciones([ubicaciones[0], { ...ubicaciones[1], activa: false }]), false);
   const ts = unirItems([{ id: 1 }, { id: 2 }], [{ id: 5, traspaso_id: 2 }, { id: 4, traspaso_id: 2 }, { id: 6, traspaso_id: 1 }]);
   assert.deepEqual(ts.map((t) => t.items.map((i) => i.id)), [[6], [4, 5]]);
+});
+test('clientes: cada quien con sus items, y sin la migración todo queda como antes', () => {
+  const clientes = [{ id: 1, nombre: 'Alfa' }, { id: 2, nombre: 'Beta' }, { id: 3, nombre: 'Solo cocina' }];
+  const ubs = [{ id: 1, principal: true, cliente_id: 1 }, { id: 2, cliente_id: 2 }, { id: 3, cliente_id: 2 }];
+  const items = [{ clave: '10', cliente_id: 1 }, { clave: '10', cliente_id: 2 }];
+  assert.deepEqual(clientesEnBarra({ clientes, ubicaciones: ubs }).map((c) => c.id), [1, 2]);
+  assert.equal(clienteDeUbicacion({ ubicaciones: ubs }, 3), 2);
+  assert.equal(clienteDeUbicacion({ ubicaciones: ubs }, null), 1); // sin ubicación = la principal
+  assert.deepEqual(deCliente(items, 2), [items[1]]);
+  // gente de sucursal: la base ya mandó solo lo de su cliente, sin cliente_id en cada item
+  assert.equal(clienteDeUbicacion({ cliente_id: 2, ubicaciones: [{ id: 3 }] }, 3), 2);
+  assert.equal(deCliente([{ clave: '10' }], 2).length, 1);
+  // sin la migración
+  assert.equal(clienteDeUbicacion({ ubicaciones }, 2), null);
+  assert.equal(deCliente([{ clave: '10' }], null).length, 1);
+  assert.deepEqual(porCliente(clientes, ubs).map((g) => [g.nombre, g.tiendas.length]), [['Alfa', 1], ['Beta', 2]]);
+  assert.deepEqual(porCliente(undefined, ubicaciones).map((g) => [g.nombre, g.tiendas.length]), [['', 3]]);
 });

@@ -1,6 +1,6 @@
 // Piezas de interfaz para elegir y mostrar la ubicación (sucursal / almacén). Con una sola ubicación no se dibuja nada.
 import { html, useState, Campo } from '../ui.js';
-import { hayVariasUbicaciones, ubicacionPrincipal } from '../ubicaciones.js';
+import { hayVariasUbicaciones, ubicacionPrincipal, clientesEnBarra, clienteDeUbicacion } from '../ubicaciones.js';
 
 export const nombreUbicacion = (db, id) => {
   const u = (db.ubicaciones || []).find((x) => x.id === id) || ubicacionPrincipal(db.ubicaciones);
@@ -32,4 +32,19 @@ export function CampoUbicacion({ db, value, onChange, t = 'Ubicación', ayuda })
   const lista = (db.ubicaciones || []).filter((u) => u.activa !== false || u.id === value);
   return html`<${Campo} t=${t} ayuda=${ayuda}><select class="sel-ub" value=${value} onChange=${(e) => onChange(Number(e.target.value))}>
     ${lista.map((u) => html`<option value=${u.id} selected=${u.id === value}>${u.nombre}${u.principal ? ' (principal)' : ''}</option>`)}</select><//>`;
+}
+
+/** Cliente elegido para sus items y recetas; se recuerda en este equipo. null = la base aún no separa clientes. */
+export function useCliente(db) {
+  const xs = clientesEnBarra(db);
+  const [c, setC] = useState(() => { try { return Number(localStorage.getItem('cp_cliente')) || null; } catch { return null; } });
+  const cambiar = (id) => { setC(id); try { localStorage.setItem('cp_cliente', String(id)); } catch {} };
+  return [xs.some((x) => x.id === c) ? c : clienteDeUbicacion(db, null), cambiar];
+}
+/** Selector de cliente. No se dibuja si solo hay uno. */
+export function CampoCliente({ db, value, onChange }) {
+  const xs = clientesEnBarra(db);
+  if (xs.length < 2) return null;
+  return html`<div class="items-filtros"><${Campo} t="Cliente"><select value=${value} onChange=${(e) => onChange(Number(e.target.value))}>
+    ${xs.map((x) => html`<option value=${x.id} selected=${x.id === value}>${x.nombre}</option>`)}</select><//></div>`;
 }

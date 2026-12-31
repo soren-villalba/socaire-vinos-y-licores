@@ -552,6 +552,18 @@ td.folio, th.folio { white-space: nowrap; }
 .usr-coc { display: flex; justify-content: space-between; align-items: center; gap: 4px 12px; flex-wrap: wrap; }
 .usr-coc .filtro { margin-bottom: 4px; }
 .usr-subs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0 12px; margin: 4px 0 8px; }
+.usr-cli { border-top: 1px solid var(--linea); padding: 8px 0; }
+.usr-cli:first-of-type { border-top: 0; }
+.usr-cli summary { cursor: pointer; font-weight: 600; }
+.usr-cli summary small { font-weight: 400; margin-left: 8px; }
+.usr-cli .usr-coc { padding-left: 14px; }
+.cli-tienda { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--linea); }
+.cli-tienda > b { flex: 1 1 160px; font-weight: 600; }
+.cli-tienda select { flex: 0 1 200px; width: auto; }
+.cli-nombre { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 14px; }
+.cli-nombre .campo { flex: 1 1 240px; }
+.cli-nueva { border-top: 1px solid var(--linea); padding-top: 14px; }
+.cli-check { display: flex; gap: 6px 18px; flex-wrap: wrap; margin-bottom: 10px; }
 .usr-clave { font-size: 18px; user-select: all; }
 .suc-usuario { flex-wrap: wrap; }
 .suc-usuario small { flex: 1 1 100%; }

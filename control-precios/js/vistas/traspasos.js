@@ -40,7 +40,7 @@ export function PanelUbicaciones({ db, calc, recargar }) {
     if (await intentar(() => actualizar('cp_ubicaciones', { id: u.id }, { activa }).then(() => true), activa ? 'Ubicación activada' : 'Ubicación desactivada')) await recargar(['traspasos']);
   };
   return html`<div class="tarjeta"><h3>Ubicaciones (sucursales y almacenes)</h3>
-    <p class="nota">La <b>principal</b> es donde cae todo lo que ya tenías registrado. Agrega una ubicación por cada sucursal o almacén; desde ese momento aparecen los traspasos y puedes ver la existencia de cada una. Con una sola ubicación, nada de esto se muestra.</p>
+    <p class="nota">La <b>principal</b> es donde cae todo lo que ya tenías registrado. Agrega una ubicación por cada sucursal o almacén; desde ese momento aparecen los traspasos y puedes ver la existencia de cada una. Con una sola ubicación, nada de esto se muestra.${db.clientes ? html` Lo que agregues aquí es del mismo cliente que la principal; las tiendas de otros clientes se dan de alta en <a href="#/clientes">Clientes</a>.` : ''}</p>
     <table class="tabla ub-tabla"><thead><tr><th>Nombre</th><th>Botellas</th><th>Activa</th></tr></thead><tbody>
       ${ubs.map((u) => html`<tr key=${u.id}>
         <td><input value=${u.nombre} aria-label=${'Nombre de ' + u.nombre} onChange=${(e) => renombrar(u, e.target.value)} />${u.principal ? html` <span class="badge verde">PRINCIPAL</span>` : null}</td>

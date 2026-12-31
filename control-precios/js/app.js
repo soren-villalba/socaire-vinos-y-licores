@@ -19,6 +19,7 @@ import { PesoCorte } from './vistas/peso-corte.js';
 import { WansoftItems, Recetas } from './vistas/wansoft.js';
 import { Usuarios, apiUsuarios, MiClave, cambiarClavePropia } from './usuarios.js';
 import { Sucursal } from './sucursal.js';
+import { Clientes } from './vistas/clientes.js';
 
 const apiUsr = apiUsuarios(sb);
 
@@ -54,6 +55,7 @@ const RUTAS = [
   { r: 'peso-items', t: 'Items de Wansoft', V: WansoftItems, padre: 'peso' },
   { r: 'peso-recetas', t: 'Recetas', V: Recetas, padre: 'peso' },
   { r: 'config', t: 'Configuración', i: 'ajustes', V: Config },
+  { r: 'clientes', t: 'Clientes', i: 'edificio', V: Clientes },
   { r: 'usuarios', t: 'Usuarios', i: 'usuarios', V: () => html`<${Usuarios} api=${apiUsr} />` },
   { r: 'datos', t: 'Datos y respaldo', i: 'datos', V: Datos },
 ];
@@ -68,7 +70,7 @@ const MENU = [
   { g: 'Día', items: ['inicio', 'captura', 'decisiones'] },
   { g: 'Registros', items: ['ventas', 'cotizaciones', 'compras'] },
   { g: 'Almacén', items: ['inventario', 'peso'] },
-  { g: 'Más', items: ['analisis', 'productos', 'usuarios', 'config', 'datos'] },
+  { g: 'Más', items: ['analisis', 'productos', 'clientes', 'usuarios', 'config', 'datos'] },
 ];
 const itemMenu = (k) => (SECCIONES[k] ? { r: k, t: SECCIONES[k].t, i: SECCIONES[k].i, href: SECCIONES[k].rutas[0] } : { ...RUTAS.find((x) => x.r === k), href: k });
 const BARRA_MOVIL = ['inicio', 'decisiones', 'ventas', 'cotizaciones'];
