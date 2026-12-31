@@ -2,7 +2,7 @@
 
 Para montar el sistema en un proyecto de Supabase **nuevo y vacío**: sin ventas, precios, usuarios ni sucursales de prueba. Toma unos 30 minutos.
 
-**Hoy no hace falta.** El sistema actual ya separa a cada cliente, así que un cliente nuevo se da de alta en Barra → Clientes. Esto sirve si algún día quieres empezar en limpio, cambiar de cuenta o recuperarte de un problema.
+**Hoy no hace falta.** El sistema actual ya separa a cada cliente, así que un cliente nuevo se da de alta en Clientes (en Barra o en Cocina). Esto sirve si algún día quieres empezar en limpio, cambiar de cuenta o recuperarte de un problema.
 
 ## Qué necesitas
 

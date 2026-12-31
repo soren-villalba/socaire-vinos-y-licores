@@ -5,6 +5,7 @@ import { apiUsuarios, cambiarClavePropia } from '../../js/usuarios.js';
 
 const traducir = (e) => {
   const m = e.message || String(e);
+  if (/Crea la tienda en Barra, en Clientes/.test(m)) return m.replace('en Barra, en Clientes', 'en Clientes'); // ya está también aquí
   if (/row-level security|permission denied/i.test(m)) return 'Tu usuario no tiene permiso para esto.';
   if (/duplicate key/i.test(m)) return 'Ya existe uno con ese nombre.';
   if (/schema cache|does not exist/i.test(m)) return 'A la base le falta la actualización de Cocina (migraciones/2026-12-29_cocina.sql).';
@@ -51,8 +52,10 @@ export function abrirBase() {
     alCambiarSesion: (f) => { const { data } = sb.auth.onAuthStateChange((_e, s) => f(s?.user || null)); return () => data.subscription.unsubscribe(); },
     entrar: async (email, password) => { const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) throw new Error(/invalid/i.test(error.message) ? 'Correo o contraseña incorrectos.' : traducir(error)); },
     salir: () => sb.auth.signOut(),
-    /** ¿También tiene permiso en Barra? Solo para ofrecerle el enlace; si algo falla, no se ofrece. */
-    enBarra: async () => { const { data } = await sb.rpc('cp_mi_acceso'); return !!data && (data.dueno || data.ubicaciones.length > 0); },
+    /** ¿También tiene permiso en Barra, y ve Clientes (Control de precios o SUDO)? Solo decide qué se le ofrece; si algo falla, nada. */
+    enBarra: async () => { const { data } = await sb.rpc('cp_mi_acceso'), clientes = !!data && data.dueno === true; return { barra: clientes || (!!data && data.ubicaciones.length > 0), clientes }; },
+    /** Para la pantalla Clientes (../../js/clientes.js), la misma que en Barra. */
+    rpc,
     avisoPago: () => rpc('cp_aviso_pago'),
     /** Al entrar: las cocinas de la persona y los datos de la preferida (o la primera). */
     async abrir(preferida) {
