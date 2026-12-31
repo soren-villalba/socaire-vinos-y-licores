@@ -19,7 +19,7 @@ import { PesoCorte } from './vistas/peso-corte.js';
 import { WansoftItems, Recetas } from './vistas/wansoft.js';
 import { Usuarios, apiUsuarios, MiClave, cambiarClavePropia } from './usuarios.js';
 import { Sucursal } from './sucursal.js';
-import { Clientes } from './vistas/clientes.js';
+import { Clientes } from './clientes.js';
 import { ConfigBarras } from './vistas/config-barra.js';
 import { AvisoAltas } from './avisos.js';
 
@@ -58,7 +58,7 @@ const RUTAS = [
   { r: 'peso-recetas', t: 'Recetas', V: Recetas, padre: 'peso' },
   { r: 'config', t: 'Configuración', i: 'ajustes', V: ConfigBarras },
   { r: 'config-precios', t: 'Configuración de precios', i: 'etiqueta', V: Config },
-  { r: 'clientes', t: 'Clientes', i: 'edificio', V: Clientes },
+  { r: 'clientes', t: 'Clientes', i: 'edificio', V: ({ recargar }) => html`<${Clientes} en="barra" usuarios="Usuarios" rpc=${rpc} recargar=${() => recargar(['clientes', 'traspasos'])} />` },
   { r: 'usuarios', t: 'Usuarios', i: 'usuarios', V: () => html`<${Usuarios} api=${apiUsr} />` },
   { r: 'datos', t: 'Datos y respaldo', i: 'datos', V: Datos },
 ];

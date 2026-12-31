@@ -70,7 +70,7 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 - Contraseña temporal: marca `cambiar_clave` en la cuenta; al entrar se pide una propia.
 
 ## Clientes (2026-12-31)
-- Un solo sistema, una base y un sitio para todos: cliente → tiendas → usuarios, como Wansoft (pedido de Soren). Migración `migraciones/2026-12-31_clientes.sql`; pantalla Barra → Clientes (`js/vistas/clientes.js`), solo para Control de precios.
+- Un solo sistema, una base y un sitio para todos: cliente → tiendas → usuarios, como Wansoft (pedido de Soren). Migración `migraciones/2026-12-31_clientes.sql`; pantalla Clientes (`js/clientes.js`), la misma en Barra y en Cocina porque un cliente puede tener solo una de las dos (pedido de Soren); solo para Control de precios. Lo que se maneje por cliente debe estar en los dos sistemas. Al agregar una tienda se propone solo el sistema en el que se está.
 - `cp_clientes`; una tienda es una `cp_ubicaciones`, una `coc_cocinas` o las dos con el mismo nombre dentro del cliente. `cliente_id` es obligatorio en ambas; si falta al insertar, lo pone el disparador `cp_poner_cliente`.
 - El aislamiento lo dan los permisos por tienda (`cp_accesos`, `coc_accesos`). Tabla o función nueva que se comparta entre sucursales = llevar `cliente_id` y filtrar por él. Items y recetas de Wansoft de Barra son por cliente; el catálogo de botellas y sus códigos (sin precios) es común a propósito.
 - Los nombres de tienda en Barra son únicos en todo el sistema (el respaldo las busca por nombre); en Cocina, por cliente.
@@ -81,7 +81,7 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 - Hay un solo SUDO principal (Soren): solo él nombra o quita a otros y a él no lo quita nadie. Lo cuidan los disparadores `cp_proteger_sudo` en `cp_duenos`, `coc_accesos` y `cp_personas`; no saltarlos con funciones nuevas. Su correo no va en el repositorio.
 
 ## Aviso de pago (2026-12-31, pedido de Soren)
-- Migración `migraciones/2026-12-31_aviso_de_pago.sql`, tabla `cp_cobros` (un aviso por cliente), pantallas en `js/cobros.js`. A propósito no es automático: un SUDO pone monto y fecha de corte en Barra → Clientes y lo quita cuando pagan. Solo avisa, no bloquea el sistema.
+- Migración `migraciones/2026-12-31_aviso_de_pago.sql`, tabla `cp_cobros` (un aviso por cliente), pantallas en `js/cobros.js`. A propósito no es automático: un SUDO pone monto y fecha de corte en Clientes (Barra o Cocina) y lo quita cuando pagan. Solo avisa, no bloquea el sistema.
 - Lo ven al entrar los administradores de las tiendas del cliente (Barra o Cocina); el operador, Control de precios y SUDO no. Lo decide la base en `cp_aviso_pago`.
 
 ## Configuración de Barra y altas nuevas (2026-12-31, pedido de Soren)
@@ -97,7 +97,6 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 - Por la API, Supabase rechaza `delete` sin `where`: dentro de funciones usar `where true`.
 
 ## Pendiente (por decisión del usuario: esperar)
-- Aplicar `migraciones/2026-12-31_configuracion_de_barra.sql` (sin ella el administrador de una barra no ve Configuración y no hay avisos de barras o cocinas nuevas). Las anteriores ya están en la base real.
 - Confirmar que la función `usuarios` está instalada en Supabase (sin ella no se crean cuentas).
 - Limpiar datos de prueba (`pruebas/limpiar_datos_de_prueba.sql`, o importar el Excel v9 real en Datos y respaldo).
 - Publicar en Netlify (`control-precios/netlify.toml` ya listo; carpeta a publicar: `control-precios`).

@@ -1,4 +1,4 @@
-// Aviso de pago del sistema. Un SUDO pone monto y fecha de corte en Barra → Clientes y los administradores de ese cliente lo ven al
+// Aviso de pago del sistema. Un SUDO pone monto y fecha de corte en Clientes (Barra o Cocina) y los administradores de ese cliente lo ven al
 // entrar a Barra o a Cocina. Solo avisa: no bloquea nada. La base decide a quién le toca (migraciones/2026-12-31_aviso_de_pago.sql).
 import { html, useState, useEffect, Modal, Campo, Info, NumInput, fmt, toast } from './ui.js';
 
