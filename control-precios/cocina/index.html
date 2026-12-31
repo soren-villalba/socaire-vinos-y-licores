@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#9a4a1c" />
+  <script>
+    // Mismo tema que Barra (claro / oscuro) en este equipo.
+    try { var t = localStorage.getItem('cp_tema'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+    // Panel izquierdo oculto o visible, según lo dejó la persona en este equipo.
+    try { if (localStorage.getItem('cp_panel') === 'oculto') document.documentElement.dataset.panel = 'oculto'; } catch (e) {}
+    // Sin la diagonal final, las rutas relativas buscarían en la carpeta de Barra.
+    if (/\/cocina$/.test(location.pathname)) location.replace(location.pathname + '/' + location.search + location.hash);
+  </script>
+  <meta name="robots" content="noindex" />
+  <title>Inventario de cocina · Grupo 10 Roduc</title>
+  <link rel="icon" type="image/png" href="img/icono.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://pggmxujnqazylkmankar.supabase.co" crossorigin />
+  <!-- La letra no detiene la pantalla: mientras llega se usa la del equipo -->
+  <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&display=swap" />
+  <link rel="stylesheet" href="../css/app.css" />
+  <link rel="stylesheet" href="css/cocina.css" />
+  <!-- Todos los archivos se piden a la vez, no uno al descubrir el otro. Si se agrega un módulo, va aquí (lo revisa tests/cocina-carga.test.mjs) -->
+  <link rel="modulepreload" href="js/app.js" />
+  <link rel="modulepreload" href="js/calc.js" />
+  <link rel="modulepreload" href="js/comun.js" />
+  <link rel="modulepreload" href="js/datos.js" />
+  <link rel="modulepreload" href="js/importar.js" />
+  <link rel="modulepreload" href="js/ventas.js" />
+  <link rel="modulepreload" href="js/lib/supabase-2.45.4.js" />
+  <link rel="modulepreload" href="js/vistas/captura.js" />
+  <link rel="modulepreload" href="js/vistas/semana.js" />
+  <link rel="modulepreload" href="js/vistas/catalogos.js" />
+  <link rel="modulepreload" href="js/vistas/reporte.js" />
+  <link rel="modulepreload" href="js/vistas/config.js" />
+  <link rel="modulepreload" href="../js/ui.js" />
+  <link rel="modulepreload" href="../js/config.js" />
+  <link rel="modulepreload" href="../js/wansoft.js" />
+  <link rel="modulepreload" href="../js/calc.js" />
+  <link rel="modulepreload" href="../js/pegado.js" />
+  <link rel="modulepreload" href="../js/peso.js" />
+  <link rel="modulepreload" href="../js/ubicaciones.js" />
+  <link rel="modulepreload" href="../js/usuarios.js" />
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/htm@3.1.1/preact/standalone.module.js" />
+</head>
+<body>
+  <div id="app"></div>
+  <template id="esqueleto"><div class="app esq" aria-hidden="true">
+    <aside class="lateral"><i class="esq-logo"></i><i class="esq-nav"></i><i class="esq-nav"></i><i class="esq-nav"></i><i class="esq-nav"></i><i class="esq-nav"></i><i class="esq-nav"></i><i class="esq-nav"></i><i class="esq-nav"></i></aside>
+    <main class="contenido"><i class="esq-tit"></i><i class="esq-sub"></i>
+      <div class="esq-chips"><i></i><i></i><i></i></div>
+      <div class="esq-tabla"><div class="esq-fila"><i style="width:62%"></i><i></i><i></i><i></i><i></i></div><div class="esq-fila"><i style="width:78%"></i><i></i><i></i><i></i><i></i></div><div class="esq-fila"><i style="width:54%"></i><i></i><i></i><i></i><i></i></div><div class="esq-fila"><i style="width:70%"></i><i></i><i></i><i></i><i></i></div><div class="esq-fila"><i style="width:48%"></i><i></i><i></i><i></i><i></i></div><div class="esq-fila"><i style="width:66%"></i><i></i><i></i><i></i><i></i></div><div class="esq-fila"><i style="width:58%"></i><i></i><i></i><i></i><i></i></div></div></main>
+  </div></template>
+  <script>
+    (function () {
+      var app = document.getElementById('app'), sesion = /[?&]demo\b/.test(location.search);
+      try { sesion = sesion || !!localStorage.getItem('sb-pggmxujnqazylkmankar-auth-token'); } catch (e) {}
+      // Sin sesión lo que sigue es la pantalla de entrada: no tiene caso dibujar la tabla.
+      app.innerHTML = sesion ? document.getElementById('esqueleto').innerHTML : '<div class="cargando">Cargando…</div>';
+      setTimeout(function () { if (!app.dataset.listo) app.innerHTML = '<div class="cargando">No se pudo abrir. Revisa tu conexión a internet y recarga la página.</div>'; }, 15000);
+    })();
+  </script>
+  <noscript>Esta aplicación necesita JavaScript.</noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

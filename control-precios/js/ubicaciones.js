@@ -136,10 +136,27 @@ export function resumenTraspasos(traspasos) {
   return r;
 }
 
+/** Lo que anotó el operador y falta revisar: Map(clave → captura). ubicacionId solo hace falta si vienen de varias. */
+export const capturasDe = (db, tipo, ubicacionId = null) => new Map((db.capturas || []).filter((c) => c.tipo === tipo && (!ubicacionId || !c.ubicacion_id || c.ubicacion_id === ubicacionId)).map((c) => [c.clave, c]));
+
 /** Une los renglones con su traspaso (como se hace con las cotizaciones). Modifica y regresa `traspasos`. */
 export function unirItems(traspasos, items) {
   const m = new Map();
   for (const i of items || []) { if (!m.has(i.traspaso_id)) m.set(i.traspaso_id, []); m.get(i.traspaso_id).push(i); }
   for (const t of traspasos || []) t.items = (m.get(t.id) || []).sort((a, b) => a.id - b.id);
   return traspasos;
+}
+
+// ---------- Clientes ----------
+// Cada ubicación es de un cliente, y los items y recetas de Wansoft son del cliente. Sin la migración de clientes nada trae cliente_id
+// (null = todo junto, como antes). A la gente de sucursal la base ya le manda solo lo de su cliente (db.cliente_id).
+/** Clientes con sucursal en Barra: los que pueden tener items y recetas. */
+export const clientesEnBarra = (db) => (db.clientes || []).filter((c) => (db.ubicaciones || []).some((u) => u.cliente_id === c.id));
+export const clienteDeUbicacion = (db, ubicacionId) => db.cliente_id ?? (((db.ubicaciones || []).find((u) => u.id === ubicacionId) || ubicacionPrincipal(db.ubicaciones) || {}).cliente_id ?? null);
+export const deCliente = (filas, clienteId) => (clienteId === null || clienteId === undefined ? filas || [] : (filas || []).filter((x) => x.cliente_id === undefined || x.cliente_id === clienteId));
+/** Agrupa tiendas ({ cliente_id }) por cliente, en el orden de `clientes`. Sin clientes regresa un solo grupo sin nombre. */
+export function porCliente(clientes, tiendas) {
+  const g = (clientes || []).map((c) => ({ id: c.id, nombre: c.nombre, tiendas: tiendas.filter((t) => t.cliente_id === c.id) })).filter((x) => x.tiendas.length);
+  const sueltas = tiendas.filter((t) => !(clientes || []).some((c) => c.id === t.cliente_id));
+  return sueltas.length ? [...g, { id: null, nombre: '', tiendas: sueltas }] : g;
 }

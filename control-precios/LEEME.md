@@ -105,10 +105,31 @@ Un mismo producto en dos renglones se suma. En Cotizaciones el precio pegado se 
 
 Tablas: `cp_ubicaciones`, `cp_traspasos`, `cp_traspaso_items`, `cp_traspaso_unidades` (botellas con código de cada traspaso) y la columna `ubicacion_id` (opcional) en `cp_compras`, `cp_ventas`, `cp_ajustes` y `cp_unidades`.
 
+## Control por peso con el reporte de Wansoft
+
+**Una sola vez: qué se cuenta**
+
+1. En Wansoft descarga **Ventas por sucursal** en Excel. En Control por peso → **Items de Wansoft**, súbelo: la app trae el menú y separa las bebidas con licor.
+2. *Revisar y aceptar* las copas que reconoció en tu Catálogo. En las demás, abre el item y escribe su receta, o usa *No contar*. Con un grupo elegido puedes quitar todos juntos.
+3. En **Recetas** ves y corriges qué licores y cuántos ml lleva cada bebida. Sin ml, es un shot.
+
+Cuando el menú cambie, sube otro reporte: solo se agregan los items nuevos.
+
+**En cada corte** (Control por peso → **Pesar con reporte**)
+
+1. Sube el Excel con el periodo **desde el pesaje anterior**. La app avisa si las fechas no coinciden.
+2. Escribe lo que marca la báscula en cada botella. Si hay varias del mismo producto, pésalas todas: los shots se reparten según lo que bajó cada una.
+3. *Guardar pesajes* guarda juntas las que dicen Listo. Si una falla, no se guarda ninguna.
+
+Tablas: `cp_wansoft_items` y `cp_wansoft_recetas`.
+
 ## Respaldo
 
-Datos y respaldo → **Descargar respaldo (.xlsx)**. Se recomienda una vez por semana.
-El respaldo incluye los códigos de barras, ajustes de inventario, botellas con código y su historial, además de las ubicaciones y los traspasos (las ubicaciones van por nombre). Restaurar un respaldo **reemplaza todo** lo que hay en la base, salvo las botellas con código y su historial, que nunca se borran (solo se agregan las que falten). Un respaldo anterior al inventario no toca los códigos ni ajustes actuales.
+Datos y respaldo → **Descargar respaldo completo** (solo SUDO): todo Barra y Cocina en un archivo. Se recomienda una vez por semana.
+Solo se restaura en una instalación nueva: ver `instalador/GUIA.md`.
+
+Para precios e inventario de Barra: **Descargar respaldo (.xlsx)**.
+El Excel incluye los códigos de barras, ajustes de inventario, botellas con código y su historial, además de las ubicaciones y los traspasos (las ubicaciones van por nombre). Restaurar un respaldo **reemplaza todo** lo que hay en la base, salvo las botellas con código y su historial, que nunca se borran (solo se agregan las que falten). Un respaldo anterior al inventario no toca los códigos ni ajustes actuales.
 
 **Requiere internet**: las librerías se descargan al abrir; sin conexión la página avisa que no pudo abrir.
 
@@ -144,4 +165,5 @@ Es un sitio estático, no necesita compilar:
 | `js/salida.js` | Arma la salida de Surtir (botellas con código y etiquetas nuevas) |
 | `js/pegado.js` | Interpreta una lista pegada (cantidad, precio, producto) y la empata con el catálogo |
 | `js/ubicaciones.js` | Existencia por ubicación, valor de un traspaso y armado de la carga |
+| `js/wansoft.js` | Lee el Excel de Wansoft, clasifica los items, aplica recetas y reparte los shots entre las botellas en barra |
 | `js/vistas/*.js` | Pantallas |

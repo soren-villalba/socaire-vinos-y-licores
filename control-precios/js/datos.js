@@ -24,6 +24,10 @@ const ORDEN = {
   cp_traspasos: 'id',
   cp_traspaso_items: 'id',
   cp_densidades: 'categoria',
+  cp_wansoft_items: 'clave',
+  cp_wansoft_recetas: 'clave',
+  cp_capturas: 'clave',
+  cp_clientes: 'nombre',
 };
 
 // Lee una tabla completa, de 1000 en 1000.
@@ -55,6 +59,8 @@ const NUMS = {
   cp_traspaso_items: ['cantidad', 'cantidad_recibida', 'costo_unit', 'precio_unit'],
   cp_densidades: ['densidad'],
   cp_botellas_peso: ['presentacion_ml', 'densidad', 'peso_lleno_g', 'liquido_g', 'tara_g', 'shot_ml', 'gramos_shot', 'shots'],
+  cp_wansoft_recetas: ['ml'],
+  cp_capturas: ['valor'],
   cp_pesajes: ['peso_bruto_g', 'shots_vendidos', 'base_g', 'teorico_g', 'real_g', 'diferencia_g', 'tolerancia_g'],
 };
 function normalizar(tabla, filas) {
@@ -75,10 +81,12 @@ export const GRUPOS = {
   catalogos: ['cp_ieps_tramos', 'cp_categorias', 'cp_palabras_categoria'],
   inventario: ['cp_codigos', 'cp_ajustes', 'cp_unidades'],
   traspasos: ['cp_ubicaciones', 'cp_traspasos', 'cp_traspaso_items', 'cp_traspaso_unidades'],
-  peso: ['cp_densidades', 'cp_botellas_peso', 'cp_pesajes'],
+  peso: ['cp_densidades', 'cp_botellas_peso', 'cp_pesajes', 'cp_capturas'],
+  wansoft: ['cp_wansoft_items', 'cp_wansoft_recetas'],
+  clientes: ['cp_clientes'],
 };
 // Tablas de funciones nuevas: si la base aún no tiene su migración, la app sigue funcionando (quedan en null).
-const OPCIONALES = new Set(['cp_densidades', 'cp_botellas_peso', 'cp_pesajes']);
+const OPCIONALES = new Set(['cp_capturas', 'cp_densidades', 'cp_botellas_peso', 'cp_pesajes', 'cp_wansoft_items', 'cp_wansoft_recetas', 'cp_clientes']);
 async function leerOpcional(t) {
   try { return normalizar(t, await leerTabla(t)); } catch (e) {
     if (OPCIONALES.has(t)) { console.warn(`${t}: falta la migración (${e.message})`); return null; }
@@ -111,11 +119,21 @@ export async function cargar(tablas = Object.values(GRUPOS).flat(), anterior = {
   return db;
 }
 
-export async function esDueno() {
+/** { dueno, ubicaciones: [{ id, nombre }] }. Sin la migración de usuarios, solo distingue al dueño. */
+export async function miAcceso() {
+  const r = await sb.rpc('cp_mi_acceso');
+  if (!r.error) return r.data;
+  if (r.error.code !== 'PGRST202') throw r.error;
   const { data, error } = await sb.rpc('cp_es_dueno');
   if (error) throw error;
-  return data === true;
+  return { dueno: data === true, ubicaciones: [] };
 }
+
+// Un encargado de sucursal no tiene permiso sobre las tablas: lo que guardan las pantallas de peso pasa por funciones de la base.
+let sucursalId = null;
+export const enSucursal = (id) => { sucursalId = id; };
+const deSucursal = (nombre, args) => rpc(nombre, { p_ubicacion: sucursalId, ...args });
+const NO_ENCARGADO = 'Esto solo lo puede hacer un administrador.';
 
 export async function rpc(nombre, args) {
   const { data, error } = await sb.rpc(nombre, args);
@@ -136,12 +154,21 @@ export const traducir = (e) => {
   return m;
 };
 export async function insertar(tabla, filas) {
+  if (sucursalId) {
+    if (tabla === 'cp_pesajes') return deSucursal('cp_suc_pesar', { p: filas });
+    if (tabla === 'cp_botellas_peso') return deSucursal('cp_suc_alta', { p: filas[0] });
+    throw new Error(NO_ENCARGADO);
+  }
   const { data, error } = await sb.from(tabla).insert(filas).select();
   if (error) throw new Error(traducir(error));
   return data;
 }
 export async function actualizar(tabla, match, cambios) {
   if (!Object.keys(match).length) throw new Error('Actualización sin filtro bloqueada');
+  if (sucursalId) {
+    if (tabla === 'cp_botellas_peso' && cambios.estado === 'Terminada') return deSucursal('cp_suc_terminar', { p_id: match.id });
+    throw new Error(NO_ENCARGADO);
+  }
   let q = sb.from(tabla).update(cambios);
   for (const [k, v] of Object.entries(match)) q = q.eq(k, v);
   const { data, error } = await q.select();
@@ -150,6 +177,10 @@ export async function actualizar(tabla, match, cambios) {
 }
 export async function borrar(tabla, match) {
   if (!Object.keys(match).length) throw new Error('Borrado sin filtro bloqueado');
+  if (sucursalId) {
+    if (tabla === 'cp_botellas_peso') return deSucursal('cp_suc_borrar_alta', { p_id: match.id });
+    throw new Error(NO_ENCARGADO);
+  }
   let q = sb.from(tabla).delete();
   for (const [k, v] of Object.entries(match)) q = Array.isArray(v) ? q.in(k, v) : q.eq(k, v);
   const { error } = await q;

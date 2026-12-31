@@ -148,7 +148,7 @@ const round6 = (v) => Math.round(v * 1e6) / 1e6;
 
 // Selector de producto con búsqueda (SKU o nombre)
 // onCodigo (opcional): recibe lo escrito al presionar Enter (la pistola teclea el código y Enter). Si regresa true, ya lo atendió.
-export function SelProducto({ productos, value, onChange, placeholder = 'Buscar producto o SKU…', onCodigo }) {
+export function SelProducto({ productos, value, onChange, placeholder = 'Buscar producto o SKU…', onCodigo, onNuevo }) {
   const prod = productos.find((p) => p.sku === value);
   const nombre = (p) => `${p.producto} · ${p.sku}`;
   const [txt, setTxt] = useState(prod ? nombre(prod) : value || '');
@@ -160,7 +160,7 @@ export function SelProducto({ productos, value, onChange, placeholder = 'Buscar 
     const p = productos.find((x) => x.sku === value);
     if (p) setTxt(nombre(p));
     else if (document.activeElement !== caja.current) setTxt(value || '');
-  }, [value]);
+  }, [value, productos]);
   // Lista propia (no <datalist>): cada palabra escrita debe estar en el nombre o en el SKU, sin importar mayúsculas ni acentos.
   const sinAcento = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const opciones = useMemo(() => {
@@ -191,6 +191,8 @@ export function SelProducto({ productos, value, onChange, placeholder = 'Buscar 
       ${opciones.length ? opciones.map((p, i) => html`<li role="option" key=${p.sku} class=${i === pos ? 'on' : ''}
         onMouseDown=${(e) => { e.preventDefault(); elegir(p); }} onClick=${(e) => { e.preventDefault(); e.stopPropagation(); }}>${p.producto}<small>${p.sku}</small></li>`)
         : html`<li class="vacio">No encontré ese producto. Prueba con otra palabra del nombre.</li>`}
+      ${onNuevo && txt.trim() && !productos.some((p) => nombre(p) === txt) ? html`<li role="option" class="selprod-nuevo"
+        onMouseDown=${(e) => { e.preventDefault(); setAbierto(false); onNuevo(txt.trim()); }} onClick=${(e) => { e.preventDefault(); e.stopPropagation(); }}>Dar de alta como producto nuevo: <b>${txt.trim()}</b></li>` : null}
     </ul>` : null}
   </span>`;
 }
@@ -322,8 +324,43 @@ export function TemaSwitch() {
   const oscuro = t === 'dark';
   return html`<button class="tema-switch" role="switch" aria-checked=${oscuro} title=${oscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
     onClick=${() => aplicarTema(oscuro ? 'light' : 'dark')}>
-    <${Icono} n=${oscuro ? 'luna' : 'sol'} t=${16} /><span>Modo oscuro</span><span class="pista" aria-hidden="true"><span class="perilla"></span></span>
+    <${Icono} n=${oscuro ? 'luna' : 'sol'} /><span>Modo oscuro</span><span class="pista" aria-hidden="true"><span class="perilla"></span></span>
   </button>`;
+}
+
+/** Cambio entre Barra y Cocina, igual en las dos. Solo se pone a quien tiene acceso a ambas; en: 'barra' | 'cocina' (dónde está). */
+export function CambioApp({ en }) {
+  return html`<nav class="cambio-app" aria-label="Sistema">${[['barra', 'Barra', 'botella', '../'], ['cocina', 'Cocina', 'cubiertos', 'cocina/']].map(([k, t, i, href]) =>
+    k === en ? html`<span class="on" aria-current="true"><${Icono} n=${i} t=${16} />${t}</span>` : html`<a href=${href}><${Icono} n=${i} t=${16} />${t}</a>`)}</nav>`;
+}
+
+/** Cuenta de la persona: contraseña y salir. Se cierra al elegir, al tocar fuera o con Escape. */
+export function MenuCuenta({ correo, onClave, onSalir }) {
+  const ref = useRef();
+  useEffect(() => {
+    const cerrar = () => ref.current && ref.current.removeAttribute('open');
+    const fuera = (e) => { if (ref.current && !ref.current.contains(e.target)) cerrar(); };
+    const tecla = (e) => { if (e.key === 'Escape' && ref.current && ref.current.open) { cerrar(); ref.current.querySelector('summary').focus(); } };
+    document.addEventListener('click', fuera); document.addEventListener('keydown', tecla);
+    return () => { document.removeEventListener('click', fuera); document.removeEventListener('keydown', tecla); };
+  }, []);
+  return html`<details class="menu-mas cuenta" ref=${ref} onClick=${(e) => { if (e.target.closest('.menu-lista button')) e.currentTarget.removeAttribute('open'); }}>
+    <summary title=${correo}><${Icono} n="persona" /><span class="cuenta-correo">${correo}</span><${Icono} n="abrir" t=${15} /></summary>
+    <div class="menu-lista"><small>${correo}</small><button type="button" onClick=${onClave}><${Icono} n="llave" t=${16} />Mi contraseña</button><button type="button" onClick=${onSalir}><${Icono} n="salir" t=${16} />Salir</button></div>
+  </details>`;
+}
+
+/** Oculta o muestra el panel izquierdo (solo en pantallas anchas; en celular manda la barra de abajo). Se recuerda en este equipo. */
+export function BotonPanel() {
+  const [oculto, setOculto] = useState(document.documentElement.dataset.panel === 'oculto');
+  const cambiar = () => {
+    const n = !oculto;
+    if (n) document.documentElement.dataset.panel = 'oculto'; else delete document.documentElement.dataset.panel;
+    try { localStorage.setItem('cp_panel', n ? 'oculto' : 'visible'); } catch {}
+    setOculto(n);
+  };
+  const t = oculto ? 'Mostrar panel' : 'Ocultar panel';
+  return html`<button type="button" class="boton-panel" aria-expanded=${!oculto} aria-label=${t} title=${t} onClick=${cambiar}><${Icono} n="panel" t=${18} /></button>`;
 }
 
 // ---------- Identidad: logo e íconos ----------
@@ -359,6 +396,13 @@ const ICONOS = {
   caja: '<path d="M21 8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/>',
   ajustes: '<path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/>',
   datos: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>',
+  edificio: '<path d="M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M15 9h3a2 2 0 0 1 2 2v10M2 21h20M8 7h3M8 11h3M8 15h3"/>',
+  usuarios: '<circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M16 4.3a4 4 0 0 1 0 7.4M22 21v-1a6 6 0 0 0-4-5.7"/>',
+  persona: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
+  llave: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.3-9.3M16 7l3 3"/>',
+  abrir: '<path d="m8 9 4-4 4 4M8 15l4 4 4-4"/>',
+  cubiertos: '<path d="M3 2v7a3 3 0 0 0 3 3h2a3 3 0 0 0 3-3V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6a2 2 0 0 0 2 2zM21 15v7"/>',
+  panel: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   luna: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',

@@ -7,9 +7,11 @@
   <script>
     // Tema elegido en este equipo (claro / oscuro); sin elegir, sigue al sistema.
     try { var t = localStorage.getItem('cp_tema'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+    // Panel izquierdo oculto o visible, según lo dejó la persona en este equipo.
+    try { if (localStorage.getItem('cp_panel') === 'oculto') document.documentElement.dataset.panel = 'oculto'; } catch (e) {}
   </script>
   <meta name="robots" content="noindex" />
-  <title>Control de precios · Grupo 10 Roduc</title>
+  <title>Barra · Grupo 10 Roduc</title>
   <link rel="icon" type="image/svg+xml" href="img/icono.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

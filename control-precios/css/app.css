@@ -74,6 +74,13 @@ h3 { font: 600 15px/1.3 var(--f-marca); margin: 0 0 10px; }
   position: sticky; top: 0; height: 100vh; overflow-y: auto; background: var(--panel); border-right: 1px solid var(--linea);
   display: flex; flex-direction: column; padding: 14px 10px;
 }
+.boton-panel { display: none; }
+@media (min-width: 861px) {
+  .boton-panel { display: grid; place-items: center; flex-shrink: 0; align-self: flex-end; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--txt2); cursor: pointer; }
+  .boton-panel:hover { background: var(--marca-suave); color: var(--marca); }
+  :root[data-panel="oculto"] .app { grid-template-columns: 52px 1fr; }
+  :root[data-panel="oculto"] .lateral > :not(.boton-panel) { display: none; }
+}
 .marca { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 6px 14px; margin-bottom: 8px; border-bottom: 1px solid var(--linea); }
 .marca:hover { text-decoration: none; }
 .marca small { font: 600 10.5px var(--f-marca); text-transform: uppercase; letter-spacing: .14em; color: var(--txt2); }
@@ -91,8 +98,6 @@ h3 { font: 600 15px/1.3 var(--f-marca); margin: 0 0 10px; }
 .lateral nav a.on { background: var(--marca-suave); color: var(--marca); font-weight: 600; }
 .lateral nav a .ico { color: var(--txt2); }
 .lateral nav a.on .ico { color: var(--marca); }
-.usuario { border-top: 1px solid var(--linea); padding: 10px 8px 0; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.usuario small { color: var(--txt2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .contenido { padding: 22px 28px 60px; min-width: 0; }
 .barra-movil, .velo { display: none; }
 
@@ -291,9 +296,28 @@ button.chip:hover { border-color: var(--marca2); }
 }
 .siguiente small { display: block; font-size: 12.5px; }
 
+/* Cambio entre Barra y Cocina, y cuenta de la persona: iguales en las dos */
+.cambio-app { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; margin: 4px 0 10px; border: 1px solid var(--linea); border-radius: 10px; background: var(--panel2); }
+.lateral .cambio-app { flex: none; }
+.cambio-app > *, .lateral .cambio-app a { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; padding: 0 8px; border-radius: 8px; color: var(--txt2); font-size: 13.5px; font-weight: 600; }
+.lateral .cambio-app a .ico { color: inherit; }
+.cambio-app a:hover, .lateral .cambio-app a:hover { background: none; color: var(--txt); text-decoration: none; }
+.cambio-app .on { background: var(--marca-suave); color: var(--marca); }
+.cuenta { flex: none; border-top: 1px solid var(--linea); padding-top: 8px; }
+/* Siempre a la vista, aunque el menú sea más alto que la pantalla */
+.lateral > .cuenta { position: sticky; bottom: -14px; z-index: 5; margin-bottom: -14px; padding-bottom: 14px; background: var(--panel); }
+.cuenta > summary { display: flex; align-items: center; gap: 11px; padding: 8px 10px; border-radius: 8px; font-size: 13.5px; cursor: pointer; }
+.cuenta > summary:hover, .cuenta[open] > summary { background: var(--panel2); }
+.cuenta > summary .ico { color: var(--txt2); flex: none; }
+.cuenta-correo { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cuenta .menu-lista { left: 0; right: 0; top: auto; bottom: calc(100% - 4px); min-width: 0; }
+.cuenta .menu-lista small { display: block; padding: 4px 10px 8px; margin-bottom: 4px; border-bottom: 1px solid var(--linea); color: var(--txt2); overflow-wrap: anywhere; }
+.cuenta .menu-lista button { display: flex; align-items: center; gap: 10px; }
+.cuenta .menu-lista .ico { color: var(--txt2); }
+
 /* Interruptor claro / oscuro */
 .tema-switch {
-  display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; margin: 6px 0 8px; border: 0; border-radius: 8px;
+  display: flex; align-items: center; gap: 11px; width: 100%; padding: 8px 10px; margin: 6px 0 8px; border: 0; border-radius: 8px;
   background: none; color: var(--txt); font: inherit; font-size: 13.5px; cursor: pointer; text-align: left;
 }
 .tema-switch:hover { background: var(--panel2); }
@@ -515,3 +539,64 @@ td.folio, th.folio { white-space: nowrap; }
 @media (max-width: 640px) { .tr-linea { grid-template-columns: 1fr 1fr; } .tr-linea .selprod { grid-column: 1 / -1; } }
 .sel-ub { min-width: 190px; }
 .captura-pegar { display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap; margin: -6px 0 16px; }
+/* Pesar con el reporte de Wansoft */
+.corte-leido { margin-top: 14px; }
+.rejilla2 + .subir { margin-top: 12px; }
+.tarjeta > .campo + .aviso { margin-top: 12px; }
+.corte-grupo { border: 1px solid var(--linea); border-radius: var(--radio); padding: 10px 12px; margin-top: 10px; }
+.corte-grupo .aviso { margin: 8px 0 0; }
+.corte-tit { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.corte-tit .badge { margin-left: auto; }
+.corte-bot { display: grid; grid-template-columns: minmax(0, 1fr) 160px 170px; gap: 12px; align-items: center; margin-top: 8px; scroll-margin: 90px; }
+.corte-bot .campo { margin: 0; }
+.corte-det { margin-top: 10px; font-size: 13.5px; } .corte-det summary { cursor: pointer; }
+.corte-linea { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; padding: 6px 0; border-bottom: 1px dashed var(--linea); }
+.receta-fila { display: grid; grid-template-columns: minmax(0, 1fr) 130px auto; gap: 8px; align-items: end; margin-bottom: 8px; }
+.receta-fila .campo { margin: 0; }
+.items-filtros { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 10px 0; } .items-filtros .campo { margin: 0; }
+.corte-merma { align-self: center; font-size: 13.5px; }
+@media (max-width: 640px) { .corte-bot { grid-template-columns: 1fr 1fr; } .corte-bot > .tenue { grid-column: 1 / -1; } .receta-fila { grid-template-columns: 1fr auto; } .receta-fila .selprod { grid-column: 1 / -1; } }
+/* Alta de botella: producto nuevo al vuelo y captura en serie */
+.selprod-lista li.selprod-nuevo { border-top: 1px solid var(--linea); margin-top: 4px; color: var(--marca); justify-content: flex-start; }
+.ml-rapido { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.ml-rapido .btn.mini { min-width: 56px; }
+.ml-rapido .btn.mini.on { background: var(--marca); color: var(--sobre-marca); border-color: var(--marca); }
+
+/* Usuarios y encargado de sucursal */
+.usr-sis { border: 1px solid var(--linea); border-radius: 10px; padding: 10px 14px 6px; margin: 12px 0 14px; min-width: 0; }
+.usr-sis legend { font-weight: 600; padding: 0 6px; }
+.usr-sis .filtro { margin-bottom: 8px; }
+.usr-sis .fbtn:disabled { opacity: .5; cursor: default; }
+.usr-coc { display: flex; justify-content: space-between; align-items: center; gap: 4px 12px; flex-wrap: wrap; }
+.usr-coc .filtro { margin-bottom: 4px; }
+.usr-subs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0 12px; margin: 4px 0 8px; }
+.usr-cli { border-top: 1px solid var(--linea); padding: 8px 0; }
+.usr-cli:first-of-type { border-top: 0; }
+.usr-cli summary { cursor: pointer; font-weight: 600; }
+.usr-cli summary small { font-weight: 400; margin-left: 8px; }
+.usr-cli .usr-coc { padding-left: 14px; }
+.cli-tienda { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--linea); }
+.cli-tienda > b { flex: 1 1 160px; font-weight: 600; }
+.cli-tienda select { flex: 0 1 200px; width: auto; }
+.cli-nombre { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 14px; }
+.cli-nombre .campo { flex: 1 1 240px; }
+.cli-nueva { border-top: 1px solid var(--linea); padding-top: 14px; }
+.cli-check { display: flex; gap: 6px 18px; flex-wrap: wrap; margin-bottom: 10px; }
+.usr-clave { font-size: 18px; user-select: all; }
+.suc-movil { display: none; }
+@media (max-width: 860px) {
+  .suc-movil { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .suc-movil > .cambio-app { flex: 1 1 100%; margin: 0; }
+  .suc-movil > .sel-cocina { flex: 1; min-width: 0; margin: 0; padding: 0; }
+  .suc-movil > .cuenta { margin: 0; padding: 0; border: 0; }
+  .suc-movil > .cuenta > summary { padding: 11px; border: 1px solid var(--linea); background: var(--panel); }
+  .suc-movil > .cuenta .cuenta-correo, .suc-movil > .cuenta > summary > .ico:last-child { display: none; }
+  .suc-movil > .cuenta .menu-lista { left: auto; top: calc(100% + 4px); bottom: auto; min-width: 220px; }
+}
+
+.usr-switch { width: 100%; margin: 4px 0 8px; padding-left: 0; }
+.usr-switch.chico { width: auto; margin: 0; padding: 4px; flex: none; }
+.usr-barra { display: inline-flex; align-items: center; gap: 8px; }
+.usr-sis > .check { margin-bottom: 10px; }
+.cap-celda { display: inline-flex; align-items: center; gap: 8px; }
+.cap-celda input { width: 110px; text-align: right; }

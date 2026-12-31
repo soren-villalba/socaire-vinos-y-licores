@@ -1,13 +1,15 @@
 // Control de inventario por peso (botellas abiertas en barra): alta de la botella llena y cerrada, pesaje contra los shots
 // vendidos en Wansoft, y lista de botellas con su merma. La lógica está en js/peso.js; la base recalcula todo al guardar.
-import { html, useState, useMemo, fmt, Tabla, Chips, Cab, Campo, NumInput, Modal, SelProducto, Filtro, Badge, Ayuda, intentar, toast, confirmar } from '../ui.js';
-import { insertar, actualizar, borrar } from '../datos.js';
+import { html, useState, useMemo, useRef, fmt, Tabla, Chips, Cab, Campo, NumInput, Modal, SelProducto, Filtro, Badge, Ayuda, intentar, toast, confirmar } from '../ui.js';
+import { insertar, actualizar, borrar, rpc } from '../datos.js';
 import { hoyISO } from '../calc.js';
-import { calcAlta, calcPesaje, baseDe, taraReferencia, densidadDe, resumenBotellas, SHOT_ML, TOLERANCIA } from '../peso.js';
+import { calcAlta, calcPesaje, baseDe, taraReferencia, densidadDe, resumenBotellas, SHOT_ML, TOLERANCIA,
+  skuNuevo, pareceCodigoBarras, validarProductoNuevo, PRESENTACIONES_ML } from '../peso.js';
 import { buscarCodigo } from './inventario.js';
 import { CampoUbicacion, useUbicacion, ubParaGuardar, nombreUbicacion } from './ubicacion-ui.js';
-import { hayVariasUbicaciones } from '../ubicaciones.js';
+import { hayVariasUbicaciones, capturasDe } from '../ubicaciones.js';
 
+const ES_ETIQUETA = /^(\d{16})$/;
 const g = (v) => (typeof v === 'number' && Number.isFinite(v) ? `${fmt.num(v, Number.isInteger(v) ? 0 : 1)} g` : '');
 const shots = (v) => (typeof v === 'number' && Number.isFinite(v) ? fmt.num(v, Number.isInteger(v) ? 0 : 1) : '');
 const tolCfg = (cfg) => (Number.isFinite(cfg.peso_tolerancia) ? cfg.peso_tolerancia : TOLERANCIA);
@@ -22,65 +24,134 @@ function SinBase({ titulo }) {
 }
 
 // ---------- Alta de botella ----------
+// Producto en el Catálogo: se elige o se escanea. Producto que no está: se da de alta ahí mismo (nombre, categoría, ml y,
+// si se escaneó, su código de barras), sin tocar existencias. Después de guardar, el producto se queda elegido para pesar
+// la siguiente botella igual (captura en serie en el celular); "Otro producto" lo limpia.
 function PesoAlta_({ db, cfg, recargar, ir }) {
   const [sku, setSku] = useState(null);
   const [unidad, setUnidad] = useState(null); // botella con código único Socaire (opcional)
+  const [nuevo, setNuevo] = useState(null);   // { producto, categoria, ml, codigo, densidad } cuando no está en el Catálogo
+  const [creado, setCreado] = useState(null); // producto recién creado, mientras llega la recarga del Catálogo
   const [peso, setPeso] = useState(null);
   const [shotMl, setShotMl] = useState(shotCfg(cfg));
   const [sellada, setSellada] = useState(false);
   const [nota, setNota] = useState('');
   const [ub, setUb] = useUbicacion(db, 'peso');
   const [guardando, setGuardando] = useState(false);
+  const [serie, setSerie] = useState(0); // botellas dadas de alta en esta captura
+  const refPeso = useRef(null);
 
-  const p = db.productos.find((x) => x.sku === sku);
-  const densidad = densidadDe(p, db.densidades);
-  const taraRef = sku ? taraReferencia(db.botellas_peso, sku) : null;
-  const r = p ? calcAlta({ ml: p.presentacion_ml, densidad, pesoLlenoG: peso, shotMl, sellada, taraRef, tolerancia: tolCfg(cfg) }) : null;
+  const enCat = db.productos.find((x) => x.sku === sku) || (creado && creado.sku === sku ? creado : null);
+  const catDens = (cat) => densidadDe({ categoria: cat }, db.densidades);
+  const densNuevo = nuevo ? (catDens(nuevo.categoria) || nuevo.densidad) : null;
+  const p = nuevo ? { sku: null, producto: nuevo.producto, categoria: nuevo.categoria, presentacion_ml: nuevo.ml } : enCat;
+  const densidad = nuevo ? densNuevo : densidadDe(p, db.densidades);
+  const taraRef = sku && !nuevo ? taraReferencia(db.botellas_peso, sku) : null;
+  const errNuevo = nuevo ? validarProductoNuevo({ ...nuevo, densidad: densNuevo }, db.productos) : [];
+  const r = p && (!nuevo || nuevo.ml > 0) ? calcAlta({ ml: p.presentacion_ml, densidad, pesoLlenoG: peso, shotMl, sellada, taraRef, tolerancia: tolCfg(cfg) }) : null;
+  const listo = r && r.ok && !errNuevo.length;
+  const porCategoria = (db.categorias || []).map((c) => c.nombre);
+
+  const abrirNuevo = (texto = '') => {
+    const cod = pareceCodigoBarras(texto) ? texto.replace(/[\s-]/g, '') : '';
+    setSku(null); setUnidad(null); setCreado(null);
+    setNuevo({ producto: cod ? '' : texto, categoria: porCategoria.includes('Tequila') ? 'Tequila' : porCategoria[0] || '', ml: 750, codigo: cod, densidad: null });
+  };
+  const setN = (k) => (v) => setNuevo((n) => ({ ...n, [k]: v }));
 
   const escanear = (codigo) => {
     const x = buscarCodigo(db, codigo);
-    if (!x) return false; // no es un código: que la lista de productos atienda el Enter
+    if (!x && db.sucursal && ES_ETIQUETA.test(codigo.trim())) { toast('Esa etiqueta no es de esta sucursal.', 'error'); return true; }
+    if (!x) {
+      if (!pareceCodigoBarras(codigo)) return false; // no es un código: que la lista de productos atienda el Enter
+      abrirNuevo(codigo); toast('Ese código no está en el Catálogo: escribe el nombre para darlo de alta.');
+      return true;
+    }
     if (x.unidad) {
       if (db.botellas_peso.some((b) => b.unidad_id === x.unidad.id)) { toast('Esa botella ya está dada de alta en el control por peso.', 'error'); return true; }
       setUnidad(x.unidad);
     } else setUnidad(null);
-    setSku(x.p.sku);
+    setNuevo(null); setSku(x.p.sku);
+    setTimeout(() => refPeso.current && refPeso.current.querySelector('input').focus(), 50);
     return true;
   };
-  const limpiar = () => { setSku(null); setUnidad(null); setPeso(null); setSellada(false); setNota(''); setShotMl(shotCfg(cfg)); };
+  const limpiarBotella = () => { setUnidad(null); setPeso(null); setSellada(false); setNota(''); };
+  const otroProducto = () => { setSku(null); setNuevo(null); setCreado(null); limpiarBotella(); setShotMl(shotCfg(cfg)); };
+
+  // Producto mínimo en el Catálogo (+ su código de barras). Regresa el producto o null si falló.
+  const crearProducto = async () => {
+    if (db.sucursal) return (await intentar(() => rpc('cp_suc_producto', { p_ubicacion: db.sucursal, p: { producto: nuevo.producto, categoria: nuevo.categoria, presentacion_ml: nuevo.ml, codigo: nuevo.codigo } }))) || null;
+    const datos = { sku: skuNuevo(db.productos), producto: nuevo.producto.trim(), categoria: nuevo.categoria, presentacion_ml: nuevo.ml,
+      notas: 'Alta desde Control por peso (' + hoyISO() + '). Completar precio y datos en Catálogo.' };
+    const fila = await intentar(() => insertar('cp_productos', [datos]));
+    if (!fila) return null;
+    const cod = (nuevo.codigo || '').replace(/[\s-]/g, '');
+    if (cod && !(db.codigos || []).some((c) => c.codigo === cod)) {
+      await intentar(() => insertar('cp_codigos', [{ sku: datos.sku, codigo: cod, tipo: 'botella', unidades: 1 }]));
+    }
+    return fila[0] || datos;
+  };
 
   const guardar = async () => {
-    if (!p) return toast('Elige el producto o escanea la botella.', 'error');
+    if (!p) return toast('Elige el producto, escanea la botella o da de alta el producto nuevo.', 'error');
+    if (errNuevo.length) return toast(errNuevo[0], 'error');
     if (!r.ok) return toast(r.errores[0], 'error');
     setGuardando(true);
+    let prod = enCat;
+    if (nuevo) {
+      prod = await crearProducto();
+      if (!prod) { setGuardando(false); return; }
+      setCreado(prod); setSku(prod.sku); setNuevo(null);
+    }
     const fila = await intentar(() => insertar('cp_botellas_peso', [{
-      sku: p.sku, producto: p.producto, categoria: p.categoria, unidad_id: unidad ? unidad.id : null, ubicacion_id: ubParaGuardar(db, ub),
-      presentacion_ml: p.presentacion_ml, densidad, peso_lleno_g: peso, shot_ml: shotMl, sellada: true, nota: nota.trim() || null,
-    }]), 'Botella dada de alta');
+      sku: prod.sku, producto: prod.producto, categoria: prod.categoria, unidad_id: unidad ? unidad.id : null, ubicacion_id: ubParaGuardar(db, ub),
+      presentacion_ml: prod.presentacion_ml, densidad, peso_lleno_g: peso, shot_ml: shotMl, sellada: true, nota: nota.trim() || null,
+    }]), nuevo ? `Producto ${prod.sku} creado y botella dada de alta` : 'Botella dada de alta');
     setGuardando(false);
-    if (fila) { limpiar(); await recargar(['peso', 'inventario']); }
+    if (nuevo || fila) await recargar(nuevo ? ['productos', 'inventario', 'peso'] : ['peso', 'inventario']);
+    if (fila) {
+      setSerie((n) => n + 1); limpiarBotella();
+      setTimeout(() => refPeso.current && refPeso.current.querySelector('input').focus(), 50);
+    }
   };
 
   return html`<div>
     <${Cab} titulo="Alta de botella" sub="Se pesa una sola vez, llena y cerrada, para saber cuánto pesa el vidrio."
-      ayuda="La página convierte los ml de la botella a gramos con la densidad de su categoría (por ejemplo, 750 ml de tequila ≈ 712 g). Lo que marca la báscula menos ese líquido es el vidrio (tara). La tara se guarda y en cada pesaje se descuenta sola. Nunca se acepta una botella abierta: su tara saldría mal y, por salubridad, no debe entrar a la barra." />
+      ayuda="La página convierte los ml de la botella a gramos con la densidad de su categoría (por ejemplo, 750 ml de tequila ≈ 712 g). Lo que marca la báscula menos ese líquido es el vidrio (tara). La tara se guarda y en cada pesaje se descuenta sola. Nunca se acepta una botella abierta: su tara saldría mal y, por salubridad, no debe entrar a la barra. Si el producto no está en el Catálogo, se da de alta aquí mismo con nombre, categoría y ml; no cambia existencias." />
+    ${serie ? html`<div class="aviso">Llevas <b>${serie}</b> ${serie === 1 ? 'botella' : 'botellas'} en esta captura. ${p ? html`El producto se queda elegido para la siguiente botella igual. <button class="enlace" onClick=${otroProducto}>Otro producto</button>` : null}</div>` : null}
     <div class="rejilla-res">
       <div class="tarjeta"><h3>Botella</h3>
-        <${Campo} t="Producto" ayuda="Escribe el nombre, o escanea la etiqueta Socaire o el código de fábrica y presiona Enter.">
-          <${SelProducto} productos=${db.productos} value=${sku} onChange=${(s) => { setSku(s); setUnidad(null); }} onCodigo=${escanear} /><//>
-        ${unidad ? html`<p class="nota">Botella con código único <span class="mono">${unidad.serie}</span>: el alta y los pesajes quedan también en su historial.</p>` : null}
+        ${nuevo ? html`
+          <p class="nota">Producto que no está en el Catálogo. Se da de alta con lo mínimo${db.sucursal ? '' : '; el precio se completa después en Catálogo'}.</p>
+          <${Campo} t="Nombre del producto" ayuda="Marca y variedad, por ejemplo Don Julio 70.">
+            <input value=${nuevo.producto} autoFocus onInput=${(e) => setN('producto')(e.target.value)} /><//>
+          <${Campo} t="Categoría"><select value=${nuevo.categoria} onChange=${(e) => setN('categoria')(e.target.value)}>
+            ${porCategoria.map((c) => html`<option value=${c} selected=${c === nuevo.categoria}>${c}</option>`)}</select><//>
+          ${!catDens(nuevo.categoria) ? html`<${Campo} t="Densidad (g/ml)" ayuda="Esta categoría no tiene densidad en Configuración. Destilados ≈ 0.95, vinos ≈ 0.99, licores dulces ≈ 1.1.">
+            <${NumInput} value=${nuevo.densidad} onInput=${setN('densidad')} placeholder="ej. 0.95" /><//>` : null}
+          <${Campo} t="Presentación (ml)"><${NumInput} value=${nuevo.ml} onInput=${setN('ml')} />
+            <div class="ml-rapido">${PRESENTACIONES_ML.map((m) => html`<button type="button" class=${'btn mini sec' + (Number(nuevo.ml) === m ? ' on' : '')} onClick=${() => setN('ml')(m)}>${fmt.num(m)}</button>`)}</div><//>
+          <${Campo} t="Código de barras (opcional)" ayuda="Escanéalo: así la siguiente botella igual se reconoce sola.">
+            <input value=${nuevo.codigo} inputmode="numeric" onInput=${(e) => setN('codigo')(e.target.value.trim())} onKeyDown=${(e) => { if (e.key === 'Enter') e.preventDefault(); }} /><//>
+          <button class="enlace" onClick=${otroProducto}>Cancelar y buscar en el Catálogo</button>
+        ` : html`
+          <${Campo} t="Producto" ayuda=${`Escribe el nombre, o escanea la etiqueta Socaire o el código de fábrica y presiona Enter. Si no está en el Catálogo, elige Dar de alta como producto nuevo.`}>
+            <${SelProducto} productos=${db.productos} value=${sku} onChange=${(s) => { setSku(s); setUnidad(null); }} onCodigo=${escanear} onNuevo=${abrirNuevo} /><//>
+          ${!p ? html`<button class="enlace" onClick=${() => abrirNuevo('')}>El producto no está en el Catálogo</button>` : null}
+          ${unidad ? html`<p class="nota">Botella con código único <span class="mono">${unidad.serie}</span>: el alta y los pesajes quedan también en su historial.</p>` : null}
+        `}
         ${p ? html`<dl class="resumen">
           <dt>Categoría</dt><dd>${p.categoria}</dd>
           <dt>Presentación</dt><dd>${p.presentacion_ml ? `${fmt.num(p.presentacion_ml)} ml` : 'sin dato'}</dd>
-          <dt>Densidad</dt><dd>${densidad ? `${fmt.num(densidad, 2)} g/ml` : html`<button class="enlace" onClick=${() => ir('config')}>Falta: agrégala en Configuración</button>`}</dd>
+          <dt>Densidad</dt><dd>${densidad ? `${fmt.num(densidad, 2)} g/ml` : nuevo ? 'falta' : db.sucursal ? 'Falta: avisa a quien lleva Control de precios' : html`<button class="enlace" onClick=${() => ir('config')}>Falta: agrégala en Configuración</button>`}</dd>
           ${taraRef ? html`<dt>Vidrio de otras botellas</dt><dd>${g(taraRef)}</dd>` : null}
         </dl>` : null}
         <${CampoUbicacion} db=${db} value=${ub} onChange=${setUb} t="Barra / ubicación" />
       </div>
       <div class="tarjeta"><h3>Pesaje inicial</h3>
         <div class="rejilla2">
-          <${Campo} t="Peso en báscula (g)" ayuda="Botella llena y cerrada, con tapa."><${NumInput} value=${peso} onInput=${setPeso} placeholder="ej. 1100" /><//>
-          <${Campo} t="Tamaño del shot (ml)" ayuda=${`Por defecto ${fmt.num(shotCfg(cfg))} ml (Configuración). Cámbialo si esta barra usa otro jigger o receta.`}><${NumInput} value=${shotMl} onInput=${setShotMl} /><//>
+          <div ref=${refPeso}><${Campo} t="Peso en báscula (g)" ayuda="Botella llena y cerrada, con tapa."><${NumInput} value=${peso} onInput=${setPeso} placeholder="ej. 1100" /><//></div>
+          ${db.sucursal ? null : html`<${Campo} t="Tamaño del shot (ml)" ayuda=${`Por defecto ${fmt.num(shotCfg(cfg))} ml (Configuración). Cámbialo si esta barra usa otro jigger o receta.`}><${NumInput} value=${shotMl} onInput=${setShotMl} /><//>`}
         </div>
         <label class="check-linea"><input type="checkbox" checked=${sellada} onChange=${(e) => setSellada(e.target.checked)} />
           <span>Confirmo que la botella está <b>llena, cerrada y con su sello</b>. Una botella abierta no se puede dar de alta.</span></label>
@@ -96,7 +167,8 @@ function PesoAlta_({ db, cfg, recargar, ir }) {
       </div>` : null}
     </div>
     ${r && !r.ok && (peso || sellada) ? html`<div class="aviso rojo">${r.errores.map((e) => html`<div>${e}</div>`)}</div>` : null}
-    <div class="barra-accion"><button class="btn" disabled=${guardando || !r || !r.ok} onClick=${guardar}>${guardando ? 'Guardando…' : 'Dar de alta'}</button></div>
+    ${nuevo && errNuevo.length && (peso || sellada) ? html`<div class="aviso rojo">${errNuevo.map((e) => html`<div>${e}</div>`)}</div>` : null}
+    <div class="barra-accion"><button class="btn" disabled=${guardando || !listo} onClick=${guardar}>${guardando ? 'Guardando…' : nuevo ? 'Dar de alta producto y botella' : 'Dar de alta'}</button></div>
   </div>`;
 }
 
@@ -112,7 +184,7 @@ function PesoPesar_({ db, cfg, recargar, sub, ir }) {
   const [guardando, setGuardando] = useState(false);
 
   const b = abiertas.find((x) => x.id === id);
-  const base = b ? baseDe(b, db.pesajes) : null;
+  const base = b ? baseDe(b, db.pesajes) : null, cap = b ? capturasDe(db, 'peso').get(String(b.id)) : null;
   const r = b && peso ? calcPesaje({ botella: b, baseG: base, pesoBrutoG: peso, shotsVendidos: vendidos, tolerancia: tolCfg(cfg) }) : null;
 
   const escanear = (codigo) => {
@@ -154,7 +226,7 @@ function PesoPesar_({ db, cfg, recargar, sub, ir }) {
       </div>
       <div class="tarjeta"><h3>Pesaje</h3>
         <div class="rejilla2">
-          <${Campo} t="Peso en báscula (g)" ayuda="La botella como está, con tapa o pourer si así se dio de alta."><${NumInput} value=${peso} onInput=${setPeso} /><//>
+          <${Campo} t="Peso en báscula (g)" ayuda="La botella como está, con tapa o pourer si así se dio de alta."><${NumInput} value=${peso} onInput=${setPeso} />${cap && Number(cap.valor) !== peso ? html`<button type="button" class="enlace" onClick=${() => { setPeso(Number(cap.valor)); setFecha(new Date(cap.actualizado).toLocaleDateString('sv-SE')); }}>Usar ${g(Number(cap.valor))}, lo que pesó ${cap.correo}</button>` : null}<//>
           <${Campo} t="Shots vendidos (Wansoft)" ayuda="Desde el pesaje anterior; 0 si no hubo."><${NumInput} value=${vendidos} onInput=${setVendidos} /><//>
           <${Campo} t="Corte o folio de Wansoft"><input value=${folio} onInput=${(e) => setFolio(e.target.value)} /><//>
           <${Campo} t="Fecha"><input type="date" value=${fecha} onInput=${(e) => setFecha(e.target.value)} /><//>
