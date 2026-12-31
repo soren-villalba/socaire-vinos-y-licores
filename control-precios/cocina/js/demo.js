@@ -112,7 +112,6 @@ export function abrirDemo() {
     guardarInsumo: hacer((_c, i) => { admin(); if (st.insumos.some((x) => x.nombre === i.nombre && x.id !== i.id)) falla('Ya existe uno con ese nombre.'); if (i.id) { Object.assign(st.insumos.find((x) => x.id === i.id), i); return i.id; } const id = st.sig++; st.insumos.push({ ...i, id }); return id; }),
     guardarPrecio: hacer((_c, insumo_id, desde, costo) => { admin(); vigencia(desde); st.precios = st.precios.filter((p) => p.insumo_id !== insumo_id || p.desde !== desde); st.precios.push({ insumo_id, desde, costo }); anotar(null, 'precio', { despues: { insumo_id, desde, costo } }); }),
     guardarCocina: hacer((_id, c) => { admin(); Object.assign(st.cocina, c); }),
-    nuevaCocina: async () => falla('En la práctica hay una sola cocina.'),
     // Usuarios de práctica: solo esta cocina, sin cuentas reales.
     usuarios: (() => {
       const lista = () => ({ general: false, ubicaciones: [], cocinas: [{ id: st.cocina.id, nombre: st.cocina.nombre }], personas: st.accesos.map((a) => ({ correo: a.correo, nombre: a.nombre, yo: a.correo === 'administrador@practica', cuenta: true, otros: false, general: false, barra: [], cocinas: [{ id: st.cocina.id, rol: a.rol }] })) });

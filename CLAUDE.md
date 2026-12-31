@@ -86,9 +86,9 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 - Lo ven al entrar los administradores de las tiendas del cliente (Barra o Cocina); el operador, Control de precios y SUDO no. Lo decide la base en `cp_aviso_pago`.
 
 ## Configuración de Barra y altas nuevas (2026-12-31, pedido de Soren)
-- Barra → Configuración (`js/vistas/config-barra.js`) es de cada barra y funciona como la de Cocina: nombre, shot, tolerancia, crear otra barra, usuarios y bitácora. La usan su administrador y Control de precios. Lo de precios (IVA, IEPS, margen, cotización, códigos, categorías y densidades) está en Configuración de precios (`ajustes.js`), solo para Control de precios.
+- Barra → Configuración (`js/vistas/config-barra.js`) es de cada barra y funciona como la de Cocina: nombre, shot, tolerancia, usuarios y bitácora. La usan su administrador y Control de precios. Lo de precios (IVA, IEPS, margen, cotización, códigos, categorías y densidades) está en Configuración de precios (`ajustes.js`), solo para Control de precios.
 - Migración `migraciones/2026-12-31_configuracion_de_barra.sql`. Shot y tolerancia viven en `cp_ubicaciones`: en pantallas usar `cfgDeBarra`/`cfgDeCliente` (`ubicaciones.js`), nunca `cp_config`. El shot de una botella se congela en su alta.
-- El administrador puede crear otra barra o cocina de su mismo cliente. El sistema se cobra por cada una: el disparador `cp_avisar_alta` lo anota en `cp_avisos` y los SUDO lo ven al entrar (`js/avisos.js`), menos quien la creó.
+- Los administradores NO crean barras ni cocinas (Soren y su socio, 2026-12-31): solo Control de precios y SUDO, en Clientes. Lo impide el disparador `cp_exigir_alta` (`migraciones/2026-12-31_altas_solo_control_de_precios.sql`). El sistema se cobra por cada una: el disparador `cp_avisar_alta` lo anota en `cp_avisos` y los SUDO lo ven al entrar (`js/avisos.js`), menos quien la creó.
 - `cp_bitacora` se llena por disparadores y solo se lee con `cp_suc_bitacora`; el operador nunca.
 - En Usuarios, con varios clientes las tiendas se asignan con buscador (`BuscarTienda`), no con listas.
 
@@ -98,6 +98,7 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 - Por la API, Supabase rechaza `delete` sin `where`: dentro de funciones usar `where true`.
 
 ## Pendiente (por decisión del usuario: esperar)
+- Aplicar `migraciones/2026-12-31_altas_solo_control_de_precios.sql` (sin ella un administrador ya no ve el botón, pero la base aún se lo permite). Las anteriores ya están en la base real.
 - Confirmar que la función `usuarios` está instalada en Supabase (sin ella no se crean cuentas).
 - Limpiar datos de prueba (`pruebas/limpiar_datos_de_prueba.sql`, o importar el Excel v9 real en Datos y respaldo).
 - Publicar en Netlify (`control-precios/netlify.toml` ya listo; carpeta a publicar: `control-precios`).

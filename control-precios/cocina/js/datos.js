@@ -100,7 +100,6 @@ export function abrirBase() {
     guardarCocina: (id, campos) => ok(sb.from('coc_cocinas').update(campos).eq('id', id)),
     avisosAltas: () => rpc('cp_avisos_altas'),
     avisosVistos: (id) => rpc('cp_avisos_vistos', { p_hasta: id }),
-    nuevaCocina: (nombre) => rpc('coc_nueva_cocina', { p_nombre: nombre }),
     usuarios: apiUsuarios(sb),
     cambiarClave: (clave) => cambiarClavePropia(sb, clave),
     importar: (c, p) => rpc('coc_importar', { p_cocina: c, p }),
