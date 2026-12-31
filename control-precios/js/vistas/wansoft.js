@@ -77,8 +77,8 @@ export function EditorItem({ x, cliente, db, cfg, sugerir, onCerrar, recargar })
     if (receta.some((r) => r.ml !== null && !(r.ml > 0 && r.ml <= 1000))) return toast('Los ml deben estar entre 1 y 1,000.', 'error');
     return enviar({ contar: true, receta }, 'Receta guardada');
   };
-  return html`<${Modal} titulo=${x.nombre} onCerrar=${onCerrar} ancho="640px">
-    <p class="nota">${x.grupo || 'Sin grupo'} · clave <span class="mono">${x.clave}</span>. Escribe solo los licores que se sirven de una botella en barra, con los ml que lleva cada venta. Los refrescos y jugos no se anotan.</p>
+  return html`<${Modal} titulo=${x.nombre} ayuda="Escribe solo los licores que se sirven de una botella en barra, con los ml que lleva cada venta. Los refrescos y jugos no se anotan." onCerrar=${onCerrar} ancho="640px">
+    <p class="nota">${x.grupo || 'Sin grupo'} · clave <span class="mono">${x.clave}</span></p>
     ${filas.map((f) => html`<div class="receta-fila" key=${f.id}>
       <${SelProducto} productos=${db.productos} value=${f.sku} onChange=${(sku) => cambia(f.id, { sku })} placeholder="Producto del Catálogo…" />
       <${Campo} t="ml por venta"><${NumInput} value=${f.ml} onInput=${(ml) => cambia(f.id, { ml })} placeholder=${`${n1(shot)} (1 shot)`} /><//>
@@ -101,8 +101,7 @@ function Sugerencias({ lista, cliente, db, cfg, onCerrar, recargar }) {
     setGuardando(false);
     if (r !== undefined) onCerrar();
   };
-  return html`<${Modal} titulo="Copas reconocidas" onCerrar=${onCerrar} ancho="720px">
-    <p class="nota">Cada venta descuenta un shot de ${n1(shotCfg(cfg))} ml (dos si dice doble). Quita con la × las que no correspondan.</p>
+  return html`<${Modal} titulo="Copas reconocidas" ayuda=${`Cada venta descuenta un shot de ${n1(shotCfg(cfg))} ml (dos si dice doble). Quita con la × las que no correspondan.`} onCerrar=${onCerrar} ancho="720px">
     <div class="pegar-lista">${filas.map(({ x, s }) => html`<div class="corte-linea" key=${x.clave}><span>${x.nombre}</span><span class="tenue">${nombreProd(db, s.sku)}</span>
       <button class="x" title="Quitar" aria-label=${`Quitar ${x.nombre}`} onClick=${() => setFilas(filas.filter((f) => f.x.clave !== x.clave))}>×</button></div>`)}</div>
     <div class="barra-accion"><button class="btn" disabled=${guardando || !filas.length} onClick=${aceptar}>Aceptar (${filas.length})</button><button class="btn sec" onClick=${onCerrar}>Cancelar</button></div>
@@ -153,8 +152,7 @@ function WansoftItems_({ db, recargar }) {
       : html`<button class="btn mini sec" onClick=${(e) => { e.stopPropagation(); decidir([x], false, 'No se contará'); }}>No contar</button>`) },
   ];
   return html`<div>
-    <${Cab} titulo="Items de Wansoft" sub="Elige qué bebidas del menú se descuentan de las botellas en barra."
-      ayuda="Al subir el reporte, la página guarda los items nuevos. Las copas, cocteles y vinos por copa quedan por decidir. La comida, los refrescos, la cerveza y las botellas completas empiezan sin contarse, porque no salen de una botella que se pesa; si alguno sí, usa Contar. No se guardan ventas ni importes, solo la clave, el nombre y el grupo." />
+    <${Cab} titulo="Items de Wansoft" ayuda="Elige qué bebidas del menú se descuentan de las botellas en barra. Al subir el reporte, la página guarda los items nuevos. Las copas, cocteles y vinos por copa quedan por decidir. La comida, los refrescos, la cerveza y las botellas completas empiezan sin contarse, porque no salen de una botella que se pesa; si alguno sí, usa Contar. No se guardan ventas ni importes, solo la clave, el nombre y el grupo." />
     <${CampoCliente} db=${db} value=${cliente} onChange=${(c) => { setCliente(c); setGrupo(''); }} />
     <${SubirReporte} onListo=${cargar} chico=${items.length > 0} t=${reporte ? `Cambiar reporte (${periodo(reporte)})` : undefined} />
     ${items.length ? html`
@@ -191,8 +189,7 @@ function Recetas_({ db, recargar, ir }) {
   const q = busca.trim().toLowerCase();
   const vista = (ver === 'faltan' ? faltan : listas).filter((x) => !q || `${x.nombre} ${textoReceta(db, x)}`.toLowerCase().includes(q));
   return html`<div>
-    <${Cab} titulo="Recetas" sub="Qué licores y cuántos ml lleva cada bebida."
-      ayuda="Por cada venta en Wansoft se descuentan estos ml de la botella en barra. Una copa sencilla lleva un producto; un coctel puede llevar varios. Si dejas vacíos los ml, se toma un shot del tamaño configurado en la botella." />
+    <${Cab} titulo="Recetas" ayuda="Qué licores y cuántos ml lleva cada bebida. Por cada venta en Wansoft se descuentan estos ml de la botella en barra. Una copa sencilla lleva un producto; un coctel puede llevar varios. Si dejas vacíos los ml, se toma un shot del tamaño configurado en la botella." />
     <${CampoCliente} db=${db} value=${cliente} onChange=${setCliente} />
     ${!items.length ? html`<div class="vacio">Todavía no hay bebidas que se cuenten. <button class="enlace" onClick=${() => ir('peso-items')}>Sube el reporte en Items de Wansoft</button>.</div>` : html`
       <${Filtro} valor=${ver} onCambio=${setVer} opciones=${[{ v: 'listas', t: `Con receta (${listas.length})` }, { v: 'faltan', t: `Sin receta (${faltan.length})` }]} />

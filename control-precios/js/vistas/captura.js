@@ -1,6 +1,6 @@
 // Captura del día: subir el PDF del proveedor (o pegar su lista de precios como texto), revisar lo que pide atención y cargar los precios al Historial.
 // No registra compras: esas nacen al generar el pedido en Decisiones del día.
-import { html, useState, useMemo, fmt, Badge, Tabla, Chips, Cab, Campo, NumInput, Filtro, intentar, toast, signo, Icono, confirmar } from '../ui.js';
+import { html, useState, useMemo, fmt, Badge, Tabla, Chips, Cab, Campo, Info, NumInput, Filtro, intentar, toast, signo, Icono, confirmar } from '../ui.js';
 import { leerPdfProveedor } from '../pdf-proveedor.js';
 import { revisarCaptura, armarCarga } from '../captura.js';
 import { pdfjs, rpc, borrar } from '../datos.js';
@@ -100,7 +100,7 @@ export function Captura({ db, calc, recargar, ir }) {
 
   const ultimas = db.cargas.slice(-8).reverse();
   return html`<div>
-    <${Cab} titulo="Captura del día" sub="Sube el PDF del proveedor o pega su lista de precios, y carga los precios. No registra compras: esas salen del pedido." />
+    <${Cab} titulo="Captura del día" ayuda="Sube el PDF del proveedor o pega su lista de precios, y carga los precios. No registra compras: esas salen del pedido." />
 
     ${listo && !rev ? html`<div class="siguiente">
       <div><b>Precios cargados</b><small>${listo.precios} precios al Historial${listo.nuevos ? ` · ${listo.nuevos} productos nuevos` : ''}</small></div>
@@ -142,8 +142,7 @@ export function Captura({ db, calc, recargar, ir }) {
         : carga.precios.length === 0 && rev.resumen.yaCargados ? html`<div class="aviso gris">Esta lista ya está cargada en el Historial: no hay nada nuevo.</div>` : null}
 
       ${rev.nuevos.length ? html`<div class="tarjeta">
-        <h3>Productos nuevos (no están en el Catálogo)</h3>
-        <p class="nota">Revisa la categoría y la marca sugeridas. Los marcados se dan de alta al cargar; los demás no se cargan.</p>
+        <h3>Productos nuevos (no están en el Catálogo)<${Info}>Revisa la categoría y la marca sugeridas. Los marcados se dan de alta al cargar; los demás no se cargan.<//></h3>
         <div class="tabla-wrap"><table class="tabla editable">
           <thead><tr><th>Alta</th><th>SKU</th><th>Producto</th><th>Categoría</th><th>Marca</th><th>ml</th></tr></thead>
           <tbody>${rev.nuevos.map((n) => { const a = altaDe(n); return html`<tr key=${n.sku}>

@@ -1,7 +1,7 @@
 // Usuarios de Barra y Cocina: una sola pantalla para los dos sistemas, y el cambio de la contraseña propia.
 // Los permisos los decide la base (migraciones/2026-12-29_usuarios.sql). Las cuentas y contraseñas las crea la función
 // "usuarios" de Supabase (supabase/functions/usuarios), porque necesitan una llave que nunca debe llegar a la página.
-import { html, useState, useEffect, Cab, Tabla, Campo, Modal, intentar, toast, confirmar } from './ui.js';
+import { html, useState, useEffect, Cab, Tabla, Campo, Info, Modal, intentar, toast, confirmar } from './ui.js';
 
 const falla = (m) => { throw new Error(m); };
 export function apiUsuarios(sb) {
@@ -48,7 +48,7 @@ export function MiClave({ correo, guardar, onListo, onCerrar, onSalir }) {
     setOcupado(false);
   };
   const forma = html`<form onSubmit=${enviar}><input type="email" autocomplete="username" value=${correo} readonly hidden />
-    <${Campo} t="Contraseña nueva" ayuda="Al menos 8 caracteres."><input type="password" autocomplete="new-password" value=${a} onInput=${(e) => setA(e.target.value)} required /><//>
+    <${Campo} t="Contraseña nueva" nota="Al menos 8 caracteres."><input type="password" autocomplete="new-password" value=${a} onInput=${(e) => setA(e.target.value)} required /><//>
     <${Campo} t="Escríbela otra vez"><input type="password" autocomplete="new-password" value=${b} onInput=${(e) => setB(e.target.value)} required /><//>
     ${error ? html`<div class="aviso rojo">${error}</div>` : null}
     <div class="barra-accion"><button class="btn" disabled=${ocupado}>Guardar contraseña</button>${onCerrar ? html`<button type="button" class="btn sec" onClick=${onCerrar}>Cancelar</button>` : html`<button type="button" class="btn sec" onClick=${onSalir}>Salir</button>`}</div></form>`;
@@ -59,7 +59,8 @@ export function MiClave({ correo, guardar, onListo, onCerrar, onSalir }) {
 const VACIA = { correo: '', nombre: '', general: false, barra: [], cocinas: [] };
 const ROL = { admin: 'Administrador', operador: 'Operador' };
 
-const Interruptor = ({ v, onCambio, t, chico }) => html`<button type="button" class=${'tema-switch usr-switch' + (chico ? ' chico' : '')} role="switch" aria-checked=${v} aria-label=${chico ? t : null} title=${chico ? t : null}
+// Con `ayuda`, el (i) va junto al texto y fuera del botón: un botón no puede llevar otro dentro.
+const Interruptor = ({ v, onCambio, t, chico, ayuda }) => ayuda ? html`<div class="usr-sw"><span onClick=${() => onCambio(!v)}>${t}</span><${Info}>${ayuda}<//><${Interruptor} chico ...${{ v, onCambio, t }} /></div>` : html`<button type="button" class=${'tema-switch usr-switch' + (chico ? ' chico' : '')} role="switch" aria-checked=${v} aria-label=${chico ? t : null} title=${chico ? t : null}
   onClick=${(e) => { e.stopPropagation(); onCambio(!v); }}>${chico ? null : html`<span>${t}</span>`}<span class="pista" aria-hidden="true"><span class="perilla"></span></span></button>`;
 
 const plano = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -132,14 +133,12 @@ function Editor({ d, x, api, onCerrar, onGuardado, onEntrega, onClave, onQuitar,
   return html`<${Modal} titulo=${nueva ? 'Nueva persona' : x.nombre || x.correo} onCerrar=${onCerrar} ancho="560px"><form class="usr-forma" onSubmit=${guardar}>
     <div class="rejilla2"><${Campo} t="Nombre"><input value=${p.nombre || ''} required onInput=${(e) => setP({ ...p, nombre: e.target.value })} /><//>
       <${Campo} t="Correo"><input type="email" value=${p.correo} required disabled=${!nueva} onInput=${(e) => setP({ ...p, correo: e.target.value })} /><//></div>
-    ${d.general || d.ubicaciones.length ? html`<fieldset class="usr-sis"><legend>Barra</legend>
+    ${d.general || d.ubicaciones.length ? html`<fieldset class="usr-sis"><legend>Barra<${Info}>El operador solo pesa botellas: no ve mermas ni cuánto debería haber. El administrador da de alta las botellas, compara contra Wansoft y maneja a su gente. Ninguno de los dos ve precios.<//></legend>
       ${lugares('barra', d.ubicaciones, p.yo && !p.general)}
-      <p class="nota">El operador solo pesa botellas: no ve mermas ni cuánto debería haber. El administrador da de alta las botellas, compara contra Wansoft y maneja a su gente. Ninguno de los dos ve precios.</p>
       ${enBarra && !p.yo && !p.general ? html`<${Interruptor} v=${p.activo} onCambio=${(v) => setP({ ...p, activo: v })} t="Puede entrar a Barra" />` : null}
-      ${d.general ? html`${p.yo ? html`<p class="nota">Tienes Control de precios. Solo te lo puede quitar otra persona que también lo tenga.</p>` : html`<${Interruptor} v=${p.general} onCambio=${(v) => setP({ ...p, general: v })} t="Control de precios" />
-        <p class="nota">Abre toda Barra, en todas las sucursales: costos, precios, compras, ventas, clientes, inventario y usuarios. Dáselo solo a quien deba ver todo.</p>`}` : null}</fieldset>` : null}
-    ${d.cocinas.length ? html`<fieldset class="usr-sis"><legend>Cocina</legend>${lugares('cocinas', d.cocinas, p.yo)}
-      <p class="nota">El operador solo captura: no ve ventas, recetas, precios ni cuánto debería quedar.</p></fieldset>` : null}
+      ${d.general ? html`${p.yo ? html`<p class="nota">Tienes Control de precios. Solo te lo puede quitar otra persona que también lo tenga.</p>` : html`<${Interruptor} v=${p.general} onCambio=${(v) => setP({ ...p, general: v })} t="Control de precios"
+        ayuda="Abre toda Barra, en todas las sucursales: costos, precios, compras, ventas, clientes, inventario y usuarios. Dáselo solo a quien deba ver todo." />`}` : null}</fieldset>` : null}
+    ${d.cocinas.length ? html`<fieldset class="usr-sis"><legend>Cocina<${Info}>El operador solo captura: no ve ventas, recetas, precios ni cuánto debería quedar.<//></legend>${lugares('cocinas', d.cocinas, p.yo)}</fieldset>` : null}
     <div class="barra-accion"><button class="btn" disabled=${ocupado}>${ocupado ? 'Guardando…' : nueva ? 'Dar de alta' : 'Guardar'}</button><button type="button" class="btn sec" onClick=${onCerrar}>Cancelar</button>
       ${x && !x.yo ? html`${x.cuenta && !x.otros ? html`<button type="button" class="btn sec" onClick=${onClave}>Contraseña nueva</button>` : null}${d.principal && x.cuenta ? html`<button type="button" class="btn sec" onClick=${onSudo}>Hacer SUDO</button>` : null}<button type="button" class="btn peligro" onClick=${onQuitar}>Quitar acceso</button>` : null}</div>
     ${x && x.otros ? html`<p class="nota">También entra a algo que tú no administras; por eso su contraseña solo la puede cambiar quien administre todo.</p>` : null}</form><//>`;
@@ -157,7 +156,7 @@ function Entrega({ x, onCerrar }) {
 export function Usuarios({ api, titulo = true }) {
   const [d, setD] = useState(null), [falta, setFalta] = useState(''), [editar, setEditar] = useState(null), [entrega, setEntrega] = useState(null);
   useEffect(() => { api.lista().then((r) => (r.general === undefined ? setFalta('FALTA_BASE') : setD(r)), (e) => setFalta(e.message)); }, []);
-  const cab = titulo ? html`<${Cab} titulo="Usuarios" sub="Quién entra a Barra y a Cocina, y qué puede ver.">${d ? html`<button class="btn" onClick=${() => setEditar({})}>Nueva persona</button>` : null}<//>`
+  const cab = titulo ? html`<${Cab} titulo="Usuarios" ayuda="Quién entra a Barra y a Cocina, y qué puede ver.">${d ? html`<button class="btn" onClick=${() => setEditar({})}>Nueva persona</button>` : null}<//>`
     : d ? html`<div class="barra-accion usr-alta"><button class="btn" onClick=${() => setEditar({})}>Nueva persona</button></div>` : null;
   if (falta) return html`<div>${cab}<div class="aviso ambar">${falta === 'FALTA_BASE' ? html`Falta preparar la base para esta pantalla. Hay que ejecutar en Supabase <span class="mono">migraciones/2026-12-29_usuarios.sql</span> luego <span class="mono">2026-12-29_usuarios_barra_roles.sql</span> y al final <span class="mono">2026-12-29_usuarios_tres_permisos.sql</span>, y recargar.` : falta}</div></div>`;
   if (!d) return html`<div>${cab}<div class="vacio">Cargando…</div></div>`;

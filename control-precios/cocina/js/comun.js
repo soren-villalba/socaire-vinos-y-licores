@@ -1,5 +1,5 @@
 // Piezas compartidas por las pantallas de cocina.
-import { html, fmt, useState } from '../../js/ui.js';
+import { html, fmt, useState, Campo } from '../../js/ui.js';
 import { nombreSemana, masDias, lunesDe, hoyISO, primeraEditable } from './calc.js';
 
 export const uni = (u) => ({ KG: 'kg', LT: 'L', PZA: 'pza' }[u] || u);
@@ -32,8 +32,8 @@ export function opcionesDesde(semanas, esPrimera) {
   return { op, def: esPrimera || p > actual ? p : actual };
 }
 export function SelDesde({ op, valor, onCambio, ayuda }) {
-  return html`<label class="campo"><span>Aplica desde la semana del</span><select value=${valor} onChange=${(e) => onCambio(e.target.value)}>
-    ${op.map((l) => html`<option value=${l} selected=${l === valor}>${nombreSemana(l)}</option>`)}</select><small>${ayuda || 'Las semanas anteriores se quedan como estaban.'}</small></label>`;
+  return html`<${Campo} t="Aplica desde la semana del" ayuda=${ayuda || 'Las semanas anteriores se quedan como estaban.'}><select value=${valor} onChange=${(e) => onCambio(e.target.value)}>
+    ${op.map((l) => html`<option value=${l} selected=${l === valor}>${nombreSemana(l)}</option>`)}</select><//>`;
 }
 
 export function OpInsumos({ insumos, valor }) {

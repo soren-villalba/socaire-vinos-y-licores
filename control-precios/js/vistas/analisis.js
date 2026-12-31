@@ -15,10 +15,9 @@ function Periodo({ periodo, setPeriodo, conGastos }) {
     setPeriodo({ ...periodo, desde: iso(ini), hasta: iso(fin) });
   };
   return html`<div class="tarjeta periodo">
-    <${Campo} t="Desde"><input type="date" value=${periodo.desde} onInput=${(e) => set('desde')(e.target.value)} /><//>
+    <${Campo} t="Desde" ayuda="Se cuentan las ventas por su fecha de venta, sin importar la fecha de los precios del proveedor."><input type="date" value=${periodo.desde} onInput=${(e) => set('desde')(e.target.value)} /><//>
     <${Campo} t="Hasta"><input type="date" value=${periodo.hasta} onInput=${(e) => set('hasta')(e.target.value)} /><//>
     ${conGastos ? html`<${Campo} t="Gastos operativos del periodo ($)" ayuda="Escribe aquí lo que gastaste en el periodo (renta, nómina, fletes, comisiones). Se resta de la utilidad bruta para dar la utilidad operativa. Se recuerda solo en este equipo."><${NumInput} value=${periodo.gastos} onInput=${set('gastos')} /><//>` : null}
-    <p class="nota periodo-nota">Se cuentan las ventas con fecha de venta entre <b>${fmt.fecha(periodo.desde)}</b> y <b>${fmt.fecha(periodo.hasta)}</b>, sin importar la fecha de los precios del proveedor.</p>
     <div class="atajos"><button class="btn mini sec" onClick=${() => mes(0)}>Este mes</button><button class="btn mini sec" onClick=${() => mes(-1)}>Mes pasado</button>
       <button class="btn mini sec" onClick=${() => setPeriodo({ ...periodo, desde: hoyISO().slice(0, 4) + '-01-01', hasta: hoyISO() })}>Este año</button></div>
   </div>`;
@@ -83,7 +82,7 @@ export function Resultados({ calc, cfg, periodo, setPeriodo }) {
     { k: 'vsObjetivo', t: 'vs. objetivo', f: tasa, color: (x) => signo(x.vsObjetivo) },
   ];
   return html`<div>
-    <${Cab} titulo="Resultados" sub="Ganancia, margen y análisis financiero básico."><button class="btn sec" onClick=${pdf}>PDF</button><//>
+    <${Cab} titulo="Resultados" ayuda="Ganancia, margen y análisis financiero básico."><button class="btn sec" onClick=${pdf}>PDF</button><//>
     <${Periodo} periodo=${periodo} setPeriodo=${setPeriodo} conGastos=${true} />
     ${r.ingresos ? null : html`<div class="aviso ambar">No hay ventas registradas entre ${fmt.fecha(periodo.desde)} y ${fmt.fecha(periodo.hasta)}. Los ceros de abajo significan "sin ventas", no un error. Prueba con otro periodo.</div>`}
     <div class="rejilla-res">
@@ -153,7 +152,7 @@ export function PorProducto({ calc, cfg, periodo, setPeriodo }) {
     archivo: `Por_producto_${periodo.desde}_${periodo.hasta}.pdf`,
   });
   return html`<div>
-    <${Cab} titulo="Por producto" sub="Detalle de cada producto en el periodo." ayuda="BAJO OBJETIVO = el margen real quedó debajo del margen de Configuración de precios."><button class="btn sec" onClick=${pdf}>PDF</button><//>
+    <${Cab} titulo="Por producto" ayuda="Detalle de cada producto en el periodo. BAJO OBJETIVO = el margen real quedó debajo del margen de Configuración de precios."><button class="btn sec" onClick=${pdf}>PDF</button><//>
     <${Periodo} periodo=${periodo} setPeriodo=${setPeriodo} />
     <${Tabla} cols=${cols} filas=${filas} clave=${(x) => x.sku} pie=${pie} />
   </div>`;
@@ -166,7 +165,7 @@ export function Grafica({ db, calc, cfg }) {
   const puntos = sku ? calcGrafica(sku, db.historial, calc.tablero, cfg) : [];
   const t = calc.tablero.filas.find((f) => f.sku === sku);
   return html`<div>
-    <${Cab} titulo="Gráfica de precio" sub="Últimos 30 registros del producto (precio de lista), con su promedio y la línea de compra." />
+    <${Cab} titulo="Gráfica de precio" ayuda="Últimos 30 registros del producto (precio de lista), con su promedio y la línea de compra." />
     <div class="tarjeta"><${Campo} t="Producto"><${SelProducto} productos=${db.productos} value=${sku} onChange=${elegir} /><//>
       ${t ? html`<div class="chips-mini"><${Badge} v=${t.senal} /> <span>Hoy ${fmt.money(t.precioHoy)}</span> <span>Promedio ${fmt.money(t.promedio)}</span> <span>Compra si baja de ${fmt.money(t.compraSiBajaDe)} (con imp.)</span></div>` : null}
     </div>

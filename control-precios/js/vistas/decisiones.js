@@ -1,6 +1,6 @@
 // Decisiones del día: una sola pantalla con lo que pide acción hoy.
 // Pestañas: Comprar · Revisar precio · Reponer · Todos. Las tablas completas siguen en Tablero, Compras del día y Precios de venta.
-import { html, useState, useMemo, fmt, Badge, Tabla, Cab, Campo, Pestanas, NumInput, Modal, intentar, signo, Icono, confirmar, Ayuda, Glosario } from '../ui.js';
+import { html, useState, useMemo, fmt, Badge, Tabla, Cab, Campo, Info, Pestanas, NumInput, Modal, intentar, signo, Icono, confirmar, Ayuda, Glosario } from '../ui.js';
 import { hoyISO } from '../calc.js';
 import { actualizar, insertar } from '../datos.js';
 import { reportePdf } from '../reportes.js';
@@ -138,7 +138,7 @@ export function Decisiones({ db, calc, cfg, recargar, ir, sub }) {
   const ultima = calc.tablero.ultimaGlobal;
 
   return html`<div>
-    <${Cab} titulo="Decisiones del día" sub=${`Precios al ${ultima ? fmt.fecha(ultima) : '(sin datos)'}. Toca un producto para ver su detalle.`} />
+    <${Cab} titulo="Decisiones del día" sub=${`Precios al ${ultima ? fmt.fecha(ultima) : '(sin datos)'}`} ayuda="Toca un producto para ver su detalle." />
     <${Pestanas} etiqueta="Decisiones del día" items=${tabs.map((x) => ({ href: '#/decisiones/' + x.v, t: x.t, on: x.v === tab }))} />
 
     ${tab === 'comprar' || tab === 'reponer' ? html`
@@ -147,7 +147,7 @@ export function Decisiones({ db, calc, cfg, recargar, ir, sub }) {
       <div class="nota-fila"><${Ayuda} t="Qué significa">${tab === 'comprar' ? 'Comprar ya = precio bajo contra su promedio. Revisar precio de venta = está barato, pero tu precio de venta ya no cubre.' : 'Reponer = bajo el stock mínimo. "Precio caro" sugiere solo lo justo para llegar al mínimo.'}<//>
         <button type="button" class="enlace" onClick=${() => ir('compras-dia')}>Ver tabla completa</button></div>
       <div class="barra-pedido">
-        <div><b>Tu pedido: ${lineasPedido.length} producto(s) marcados · ${fmt.cant(totPedido.bot)} botellas</b><small>Importe estimado ${fmt.money(totPedido.imp)} (precio de lista, sin impuestos). Suma lo marcado en Comprar y Reponer (${cd.filter((x) => (x.tier === 1 || x.tier === 3) && x.cantidad > 0).length} sugeridos); los que primero piden revisar su precio de venta arrancan sin marcar.</small></div>
+        <div><b>Tu pedido: ${lineasPedido.length} producto(s) marcados · ${fmt.cant(totPedido.bot)} botellas</b><small>Importe estimado ${fmt.money(totPedido.imp)}<${Info}>Es a precio de lista, sin impuestos. Suma lo marcado en Comprar y Reponer (${cd.filter((x) => (x.tier === 1 || x.tier === 3) && x.cantidad > 0).length} sugeridos); los que primero piden revisar su precio de venta arrancan sin marcar.<//></small></div>
         <div class="acciones">
           <button class="btn" disabled=${!lineasPedido.length} onClick=${() => setArmando(true)}><${Icono} n="documento" t=${16} />Generar pedido</button>
         </div>
@@ -232,7 +232,7 @@ function VentanaPedido({ lineas, compras, onRegistrar, onCerrar }) {
   const bot = validas.reduce((a, x) => a + x.pide, 0), imp = validas.reduce((a, x) => a + x.pide * x.costoLista, 0);
   const ir = async (salida) => { setEnviando(true); await onRegistrar({ folio: folio.trim(), fecha, salida }); setEnviando(false); };
   const listo = folio.trim() && fecha && validas.length && !enviando;
-  return html`<${Modal} titulo="Generar pedido" onCerrar=${onCerrar}>
+  return html`<${Modal} titulo="Generar pedido" ayuda=${html`Se registra en Compras como <b>Por surtir</b> con este folio. Cuenta como "en camino" y deja de sugerirse. Cuando llegue, márcalo Recibido en Compras (botón "Recibir todo ${folio.trim() || 'el folio'}").`} onCerrar=${onCerrar}>
     <div class="form">
       <div class="rejilla2">
         <${Campo} t="Folio del pedido"><input value=${folio} onInput=${(e) => setFolio(e.target.value)} /><//>
@@ -244,7 +244,6 @@ function VentanaPedido({ lineas, compras, onRegistrar, onCerrar }) {
         <dt>Importe estimado (lista)</dt><dd>${fmt.money(imp)}</dd>
       </dl>
       ${sinPrecio.length ? html`<div class="aviso ambar">Sin precio de lista hoy, no se incluyen: ${sinPrecio.map((x) => x.producto).join(', ')}.</div>` : null}
-      <p class="nota">Se registra en Compras como <b>Por surtir</b> con este folio. Cuenta como "en camino" y deja de sugerirse. Cuando llegue, márcalo Recibido en Compras (botón "Recibir todo ${folio.trim() || 'el folio'}").</p>
       <div class="barra-accion">
         <button class="btn" disabled=${!listo} onClick=${() => ir('pdf')}>${enviando ? 'Registrando…' : 'Registrar y descargar PDF'}</button>
         <button class="btn sec" disabled=${!listo} onClick=${() => ir('texto')}>Registrar y copiar texto</button>

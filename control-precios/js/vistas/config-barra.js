@@ -1,7 +1,7 @@
 // Configuración de una barra: su nombre, el shot y la tolerancia, otra barra, usuarios y bitácora. Es lo mismo que Configuración en
 // Cocina. La usan el administrador de la barra (js/sucursal.js) y Control de precios (js/app.js), que elige cuál.
 // Todo pasa por funciones cp_suc_* (migraciones/2026-12-31_configuracion_de_barra.sql). Lo de precios está en ajustes.js.
-import { html, useState, useEffect, fmt, Cab, Tabla, Campo, NumInput, Filtro, intentar, toast } from '../ui.js';
+import { html, useState, useEffect, fmt, Cab, Tabla, Campo, Info, NumInput, Filtro, intentar, toast } from '../ui.js';
 import { rpc } from '../datos.js';
 import { cfgDeBarra, hayVariasUbicaciones, porCliente } from '../ubicaciones.js';
 import { shotsPorBotella } from '../peso.js';
@@ -32,7 +32,7 @@ function Barra({ db, ub, recargar, onNueva }) {
       <div class="rejilla2"><${Campo} t="Tamaño del shot (ml)" ayuda=${shot > 0 ? `Una botella de 750 ml rinde ${shotsPorBotella(750, shot)} shots. Vale para las botellas que des de alta desde ahora.` : null}><${NumInput} value=${shot} onInput=${setShot} /><//>
         <${Campo} t="Tolerancia de peso %" ayuda=${tol >= 0 ? `Diferencia que se acepta antes de marcar merma: unos ${fmt.num(712 * tol, 0)} g en una botella de 750 ml.` : null}><${NumInput} pct value=${tol} onInput=${setTol} /><//></div>
       <div class="barra-accion"><button class="btn" disabled=${ocupado}>Guardar</button></div></form>
-    <div class="tarjeta"><h3>Otra barra</h3><p class="nota">Cada barra tiene sus propias botellas, pesajes y usuarios. Los items y recetas de Wansoft son los mismos en todas las de ${cliente ? cliente.nombre : 'tu negocio'}.</p>
+    <div class="tarjeta"><h3>Otra barra<${Info}>Cada barra tiene sus propias botellas, pesajes y usuarios. Los items y recetas de Wansoft son los mismos en todas las de ${cliente ? cliente.nombre : 'tu negocio'}.<//></h3>
       <form class="cli-nombre" onSubmit=${crear}><${Campo} t="Nombre"><input required maxlength="80" value=${nueva} onInput=${(e) => setNueva(e.target.value)} /><//><button class="btn sec" disabled=${ocupado}>Crear barra</button></form></div>`;
 }
 
@@ -53,7 +53,7 @@ export function ConfigBarra({ db, ub, recargar, onNueva, usuarios, sub, ir }) {
 /** Para Control de precios: todas las barras. */
 export function ConfigBarras({ db, recargar, sub, ir }) {
   const [ub, setUb] = useUbicacion(db, 'config'), lista = ((db.ubicaciones || [])[0] || {}).shot_ml !== undefined;
-  const cab = html`<${Cab} titulo="Configuración" sub="De cada barra. Lo de precios está en Configuración de precios." />`;
+  const cab = html`<${Cab} titulo="Configuración" ayuda="De cada barra. Lo de precios está en Configuración de precios." />`;
   if (!lista) return html`<div>${cab}<div class="aviso ambar">Falta preparar la base para esta pantalla. Hay que ejecutar en Supabase <span class="mono">migraciones/2026-12-31_configuracion_de_barra.sql</span> y recargar. Mientras tanto, el shot y la tolerancia siguen en <a href="#/config-precios">Configuración de precios</a>.</div></div>`;
   const traer = () => recargar(['traspasos']);
   return html`<div>${cab}${hayVariasUbicaciones(db.ubicaciones) ? html`<${Elegir} db=${db} ub=${ub} onCambio=${setUb} />` : null}

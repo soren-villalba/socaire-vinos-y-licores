@@ -54,7 +54,7 @@ function PesarOp({ db, ub }) {
     setTimeout(() => { const el = document.querySelector(`#cap-${d.id} input`); if (el) { el.focus(); el.select(); } }, 50);
   };
   const listas = db.botellas_peso.filter((b) => vals.has(String(b.id))).length;
-  return html`<div><${Cab} titulo="Pesar" sub=${`${listas} de ${db.botellas_peso.length} botellas pesadas. Se guarda solo.`} ayuda="Pon cada botella abierta en la báscula, como está, y escribe lo que marca en gramos. Si te equivocas, corrige el número. Un administrador revisa los pesos después." />
+  return html`<div><${Cab} titulo="Pesar" sub=${`${listas} de ${db.botellas_peso.length} botellas pesadas.`} ayuda="Se guarda solo. Pon cada botella abierta en la báscula, como está, y escribe lo que marca en gramos. Si te equivocas, corrige el número. Un administrador revisa los pesos después." />
     ${db.botellas_peso.length ? html`<${CampoEscaneo} onCodigo=${leer} placeholder="Escanea la botella para ir a su peso" />` : null}
     <${Tabla} filas=${db.botellas_peso} clave=${(b) => b.id} vacio="Todavía no hay botellas en barra. Un administrador las da de alta." cols=${[{ k: 'producto', t: 'Botella', principal: true, v: (b) => `${b.producto || b.sku} · #${b.id}` },
       { k: 'peso', t: 'Peso en báscula (g)', sort: false, f: (_v, b) => html`<${Celda} id=${'cap-' + b.id} etiqueta=${`Peso de ${b.producto || b.sku} #${b.id}`} valor=${vals.get(String(b.id)) ?? null} onGuardar=${(n) => guardar(String(b.id), n)} />` }]} /></div>`;

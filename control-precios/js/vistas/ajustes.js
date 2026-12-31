@@ -1,5 +1,5 @@
 // Configuración de precios (parámetros, IEPS, palabras clave, categorías con su densidad, control por peso, cotización) y Datos (importar / respaldo).
-import { html, useState, useEffect, fmt, Cab, Campo, NumInput, intentar, toast, descargar, Modal, confirmar } from '../ui.js';
+import { html, useState, useEffect, fmt, Cab, Campo, Info, NumInput, intentar, toast, descargar, Modal, confirmar } from '../ui.js';
 import { sb, rpc, xlsx, cargar, traducir, leerTabla } from '../datos.js';
 import { tipoDeLibro, leerExcelV9, armarRespaldo, leerRespaldo } from '../respaldo.js';
 import { hoyISO } from '../calc.js';
@@ -66,7 +66,7 @@ export function Config({ db, calc, recargar }) {
   };
 
   return html`<div>
-    <${Cab} titulo="Configuración de precios" sub="Impuestos, margen, cotización y catálogo." ayuda="Los cambios se aplican a todo, también a costos y ventas ya registrados."><button class="btn" onClick=${guardar}>Guardar</button><//>
+    <${Cab} titulo="Configuración de precios" ayuda="Impuestos, margen, cotización y catálogo. Los cambios se aplican a todo, también a costos y ventas ya registrados."><button class="btn" onClick=${guardar}>Guardar</button><//>
     <div class="aviso ambar">Ojo: al cambiar el margen, el IVA o el IEPS se recalculan también las compras y ventas que ya registraste, no solo las nuevas.</div>
     <div class="rejilla-res">
       <div class="tarjeta"><h3>Impuestos y margen</h3>
@@ -93,25 +93,23 @@ export function Config({ db, calc, recargar }) {
           <${Campo} t="¿Cargar precios dudosos?" ayuda="Dudoso = cambió más que la alerta de salto. No: se quedan fuera hasta revisarlos.">${sw('cap_incluir_dudosos')}<//>
         </div>
       </div>
-      <div class="tarjeta"><h3>Código único por botella</h3>
-        <p class="nota">Cada etiqueta lleva 16 números: cuenta (4) + sitio (2) + consecutivo (9) + verificador (1). Así se vería una etiqueta con estos datos: <span class="mono">${codigoLegible(codigoUnico(/^\d{4}$/.test(c.cod_cuenta || '') ? c.cod_cuenta : '0001', /^\d{2}$/.test(c.cod_sitio || '') ? c.cod_sitio : '01', 1))}</span>.</p>
+      <div class="tarjeta"><h3>Código único por botella<${Info}>Cada etiqueta lleva 16 números: cuenta (4) + sitio (2) + consecutivo (9) + verificador (1). Cambiar la cuenta o el sitio solo afecta a las etiquetas nuevas; las ya impresas siguen funcionando igual.<//></h3>
+        <p class="nota">Ejemplo: <span class="mono">${codigoLegible(codigoUnico(/^\d{4}$/.test(c.cod_cuenta || '') ? c.cod_cuenta : '0001', /^\d{2}$/.test(c.cod_sitio || '') ? c.cod_sitio : '01', 1))}</span></p>
         <div class="rejilla2">
           <${Campo} t="Cuenta (4 números)" ayuda="Identifica a tu empresa como emisora de la etiqueta. Socaire es 0001."><input class="mono" inputmode="numeric" maxlength="4" value=${c.cod_cuenta} onInput=${txt('cod_cuenta')} /><//>
           <${Campo} t="Sitio (2 números)" ayuda="Almacén o sucursal donde se imprime la etiqueta. El CEDIS es 01."><input class="mono" inputmode="numeric" maxlength="2" value=${c.cod_sitio} onInput=${txt('cod_sitio')} /><//>
         </div>
-        <p class="nota">Cambiarlos solo afecta a las etiquetas nuevas; las ya impresas siguen funcionando igual.${conCodigo ? '' : ' (Aún falta preparar la base para guardar estos datos.)'}</p>
+        ${conCodigo ? null : html`<p class="nota">Aún falta preparar la base para guardar estos datos.</p>`}
       </div>
-      ${enBarra ? null : html`<div class="tarjeta"><h3>Control por peso (barra)</h3>
+      ${enBarra ? null : html`<div class="tarjeta"><h3>Control por peso (barra)<${Info}>La densidad de cada categoría (gramos por ml) se edita abajo, en Categorías.<//></h3>
         ${conPeso ? html`<div class="rejilla2">
           <${Campo} t="Tamaño del shot (ml)" ayuda=${`Con ${fmt.num(c.shot_ml || SHOT_ML)} ml, una botella de 750 ml rinde ${shotsPorBotella(750, c.shot_ml || SHOT_ML)} shots. Se puede cambiar en cada botella si una barra usa otro jigger o receta.`}><${NumInput} value=${c.shot_ml} onInput=${set('shot_ml')} /><//>
           <${Campo} t="Tolerancia de peso %" ayuda=${`Diferencia que se acepta entre lo que pesa la botella y lo que dice Wansoft antes de marcar merma. Es un % del líquido de la botella llena: con ${fmt.pct(c.peso_tolerancia ?? TOLERANCIA, 0)} en 750 ml de tequila son unos ${fmt.num(712 * (c.peso_tolerancia ?? TOLERANCIA))} g.`}><${NumInput} pct value=${c.peso_tolerancia} onInput=${set('peso_tolerancia')} /><//>
-        </div>
-        <p class="nota">La densidad de cada categoría (gramos por ml) se edita abajo, en Categorías.</p>`
+        </div>`
         : html`<p class="nota">Falta preparar la base para el control por peso (actualización <span class="mono">2026-11-22_control_por_peso.sql</span>).</p>`}
       </div>`}
       ${db.ubicaciones ? html`<${PanelUbicaciones} db=${db} calc=${calc} recargar=${recargar} />` : null}
-      <div class="tarjeta"><h3>IEPS por grado de alcohol</h3>
-        <p class="nota">Verifica las tasas contra la LIEPS vigente con tu contador.</p>
+      <div class="tarjeta"><h3>IEPS por grado de alcohol<${Info}>Verifica las tasas contra la LIEPS vigente con tu contador.<//></h3>
         ${tramos.map((t, i) => html`<div class="fila-edit">
           <${Campo} t="Desde (°GL)"><${NumInput} value=${t.grado_desde} onInput=${(v) => { const x = tramos.slice(); x[i] = { ...t, grado_desde: v }; setTramos(x); }} /><//>
           <${Campo} t="Tasa %"><${NumInput} pct value=${t.tasa} onInput=${(v) => { const x = tramos.slice(); x[i] = { ...t, tasa: v }; setTramos(x); }} /><//>
@@ -133,8 +131,7 @@ export function Config({ db, calc, recargar }) {
         </div>
         <${Campo} t="Notas y condiciones (salen en el PDF)"><textarea rows="3" value=${c.cot_notas} onInput=${txt('cot_notas')}></textarea><//>
       </div>
-      <div class="tarjeta"><h3>Palabras clave para sugerir la categoría de un SKU nuevo</h3>
-        <p class="nota">Primero se busca la misma marca en tu Catálogo; si no está, estas palabras. Los espacios cuentan: " RON " busca la palabra completa.</p>
+      <div class="tarjeta"><h3>Palabras clave para sugerir la categoría de un SKU nuevo<${Info}>Primero se busca la misma marca en tu Catálogo; si no está, estas palabras. Los espacios cuentan: " RON " busca la palabra completa.<//></h3>
         ${palabras.map((p, i) => html`<div class="fila-edit">
           <${Campo} t="Palabra"><input value=${p.palabra} onInput=${(e) => { const x = palabras.slice(); x[i] = { ...p, palabra: e.target.value }; setPalabras(x); }} /><//>
           <${Campo} t="Categoría"><select value=${p.categoria} onChange=${(e) => { const x = palabras.slice(); x[i] = { ...p, categoria: e.target.value }; setPalabras(x); }}>${db.categorias.map((k) => html`<option value=${k.nombre} selected=${k.nombre === p.categoria}>${k.nombre}</option>`)}</select><//>
@@ -142,8 +139,7 @@ export function Config({ db, calc, recargar }) {
         </div>`)}
         <button class="btn mini sec" onClick=${() => setPalabras([...palabras, { palabra: '', categoria: 'Otro' }])}>+ Palabra</button>
       </div>
-      <div class="tarjeta"><h3>Categorías</h3>
-        ${conPeso ? html`<p class="nota">La densidad convierte ml a gramos para el control por peso (el agua es 1.00). Los valores precargados son de referencia pública (FSANZ y tablas alcoholimétricas OIML); si conoces el dato exacto de una marca, cámbialo.</p>` : null}
+      <div class="tarjeta"><h3>Categorías${conPeso ? html`<${Info}>La densidad convierte ml a gramos para el control por peso (el agua es 1.00). Los valores precargados son de referencia pública (FSANZ y tablas alcoholimétricas OIML); si conoces el dato exacto de una marca, cámbialo.<//>` : null}</h3>
         ${cats.map((x, i) => html`<div class="fila-cat">
           <${Campo} t="Categoría"><input value=${x.nombre} onInput=${(e) => { const l = cats.slice(); l[i] = { ...x, nombre: e.target.value }; setCats(l); }} /><//>
           ${conPeso ? html`<${Campo} t="Densidad g/ml"><${NumInput} value=${x.densidad} placeholder="sin dato" onInput=${(v) => { const l = cats.slice(); l[i] = { ...x, densidad: v }; setCats(l); }} /><//>` : null}
@@ -175,11 +171,11 @@ function RespaldoCompleto() {
     if (r) setHecho(r);
     setOcupado(false);
   };
-  return html`<div class="tarjeta"><h3>Respaldo completo de Barra y Cocina</h3>
+  return html`<div class="tarjeta"><h3>Respaldo completo de Barra y Cocina<${Info}>Un archivo con todo: clientes, tiendas, permisos, botellas, pesajes, recetas y todo Cocina. No trae contraseñas.<//></h3>
     ${hecho ? html`<div><p><b>Listo: entraron ${fmt.num(hecho.renglones)} renglones.</b></p>
       ${hecho.sin_cuenta.length ? html`<p>Estas personas conservan sus tiendas, pero les falta cuenta y contraseña. Créalas en Usuarios: ${hecho.sin_cuenta.join(', ')}. Si alguna tenía Control de precios o SUDO, dáselo otra vez.</p>` : null}
       <button class="btn" onClick=${() => location.reload()}>Abrir el sistema</button></div>`
-    : html`<p>Un archivo con todo: clientes, tiendas, permisos, botellas, pesajes, recetas y todo Cocina. No trae contraseñas. Contiene los datos de todos los clientes: guárdalo en un lugar privado.</p>
+    : html`<p class="nota">Contiene los datos de todos los clientes: guárdalo en un lugar privado.</p>
       <button class="btn sec" disabled=${ocupado} onClick=${bajar}>${ocupado ? 'Un momento…' : 'Descargar respaldo completo'}</button>
       ${est.restaurar ? html`<p class="nota">Este sistema está recién instalado, así que puedes cargarle un respaldo completo.</p>
         <label class=${'subir chico' + (ocupado ? ' ocupado' : '')}><input type="file" accept=".json" disabled=${ocupado} onChange=${(e) => { const a = e.target.files[0]; e.target.value = ''; subir(a); }} /><span>Restaurar un respaldo completo…</span></label>` : null}`}
@@ -228,15 +224,14 @@ export function Datos({ db, recargar }) {
   };
   const n = (k) => (previo.datos[k] || []).length;
   return html`<div>
-    <${Cab} titulo="Datos" sub="Importar tu Excel y descargar respaldos." />
+    <${Cab} titulo="Datos" ayuda="Importar tu Excel y descargar respaldos." />
     <div class="rejilla-res">
-      <div class="tarjeta"><h3>Respaldo en Excel</h3>
-        <p>Un Excel con la parte de precios e inventario de Barra: catálogo, historial, compras, ventas, lista de precios, cotizaciones, configuración, inventario y las botellas con código con su historial. Guárdalo en tu computadora o en la nube, por ejemplo cada semana.</p>
+      <div class="tarjeta"><h3>Respaldo en Excel<${Info}>Un Excel con la parte de precios e inventario de Barra: catálogo, historial, compras, ventas, lista de precios, cotizaciones, configuración, inventario y las botellas con código con su historial. Guárdalo en tu computadora o en la nube, por ejemplo cada semana.<//></h3>
         <button class="btn" disabled=${trabajando} onClick=${respaldo}>Descargar respaldo (.xlsx)</button>
       </div>
       <${RespaldoCompleto} />
-      <div class="tarjeta"><h3>Importar o restaurar el Excel</h3>
-        <p>Acepta el Excel <b>Control_Precios_Vinos_Licores (v9)</b> (.xlsx o .xlsm) o un <b>respaldo</b> descargado de aquí. <b>Reemplaza todos los datos actuales.</b></p>
+      <div class="tarjeta"><h3>Importar o restaurar el Excel<${Info}>Acepta el Excel <b>Control_Precios_Vinos_Licores (v9)</b> (.xlsx o .xlsm) o un <b>respaldo</b> descargado de aquí.<//></h3>
+        <p><b>Reemplaza todos los datos actuales.</b></p>
         <label class="subir chico"><input type="file" accept=".xlsx,.xlsm" onChange=${(e) => { leer(e.target.files[0]); e.target.value = ''; }} /><span>Elegir archivo…</span></label>
       </div>
       <div class="tarjeta"><h3>Lo que hay ahora</h3>

@@ -37,12 +37,12 @@ export function Movimientos({ db, api, rol, semana, elegir, recargar }) {
     if (!(await confirmar(`Se borra ${ins.get(x.insumo_id)?.nombre}, ${cant(x.cantidad, ins.get(x.insumo_id)?.unidad)} del ${fechaCorta(x.fecha)}. Queda anotado en la bitácora.`, { titulo: 'Borrar registro', ok: 'Borrar', peligro: true }))) return;
     await intentar(async () => { await api.borrarMovimiento(x.id); await recargar(); }, 'Borrado');
   };
-  return html`<${Cab} titulo="Entradas y merma por día" sub="Cada registro con su fecha y su nota. Lo que anotas aquí se suma en Captura.">
+  return html`<${Cab} titulo="Entradas y merma por día" ayuda="Cada registro con su fecha y su nota. Lo que anotas aquí se suma en Captura.">
       ${lista.length > 1 ? html`<${SelSemana} semanas=${lista} valor=${s.id} onCambio=${elegir} />` : html`<${EstadoSemana} s=${s} />`}<//>
     <${Filtro} valor=${tipo} onCambio=${setTipo} opciones=${[{ v: 'entrada', t: 'Entradas' }, { v: 'merma', t: 'Merma' }]} />
     ${cerrado ? html`<div class="aviso ambar">${cerrado}</div>` : html`<form class="tarjeta form-mov" key=${tipo + n} onSubmit=${guardar}>
       <${Campo} t="Insumo"><select onChange=${(e) => setM({ ...m, insumo_id: Number(e.target.value) || null })}><${OpInsumos} insumos=${db.insumos.filter((x) => x.activo)} valor=${m.insumo_id} /></select><//>
-      <${Campo} t=${`Cantidad${i ? ` (${uni(i.unidad)})` : ''}`} ayuda=${i && i.unidad !== 'PZA' && m.cantidad >= 500 ? `¿Son gramos? Va en ${i.unidad === 'KG' ? 'kilos' : 'litros'}.` : ''}><${NumInput} value=${m.cantidad} onInput=${(v) => setM({ ...m, cantidad: v })} /><//>
+      <${Campo} t=${`Cantidad${i ? ` (${uni(i.unidad)})` : ''}`} nota=${i && i.unidad !== 'PZA' && m.cantidad >= 500 ? `¿Son gramos? Va en ${i.unidad === 'KG' ? 'kilos' : 'litros'}.` : ''}><${NumInput} value=${m.cantidad} onInput=${(v) => setM({ ...m, cantidad: v })} /><//>
       <${Campo} t="Fecha"><input type="date" value=${m.fecha} min=${s.lunes} max=${masDias(s.lunes, 6)} onInput=${(e) => setM({ ...m, fecha: e.target.value })} /><//>
       <${Campo} t=${tipo === 'merma' ? 'Motivo' : 'Nota (opcional)'}><input value=${m.nota} maxlength="200" placeholder=${tipo === 'merma' ? 'Caducó, se cayó, mal estado…' : 'Proveedor, factura…'} onInput=${(e) => setM({ ...m, nota: e.target.value })} /><//>
       <button class="btn" disabled=${ocupado}>${tipo === 'entrada' ? 'Guardar entrada' : 'Guardar merma'}</button>
@@ -130,7 +130,7 @@ export function Captura({ db, api, rol, semana, elegir, recargar, parchar }) {
       ${f ? html`<td class="calc pri" data-l="Vendido">${cant(f.venta === null ? null : f.venta / i.factor)}</td><td class=${'calc fuerte' + color} data-l="Dif.">${signoCant(f.dif)}</td><td class=${'calc' + color} data-l="% dif.">${f.pct === null ? '—' : fmt.pct(f.pct)}</td><td class=${'calc' + color} data-l="$">${pesos0($)}</td>` : null}</tr>`;
   };
   const gs = [...new Set(visibles.map(de))];
-  return html`<${Cab} titulo="Captura" sub="Elige una celda, escribe y sigue con la de abajo. Se guarda solo." ayuda="Enter o las flechas pasan al siguiente insumo; Tab, a la siguiente columna. Entrada y Merma son el total de la semana: si llegó más, escribe el nuevo total o +8 para sumar 8. Para poner fecha o motivo usa Entradas y merma por día. El inicial es el conteo final de la semana anterior.">
+  return html`<${Cab} titulo="Captura" ayuda="Elige una celda, escribe y sigue con la de abajo. Se guarda solo. Enter o las flechas pasan al siguiente insumo; Tab, a la siguiente columna. Entrada y Merma son el total de la semana: si llegó más, escribe el nuevo total o +8 para sumar 8. Para poner fecha o motivo usa Entradas y merma por día. El inicial es el conteo final de la semana anterior.">
       ${lista.length > 1 ? html`<${SelSemana} semanas=${lista} valor=${s.id} onCambio=${elegir} />` : html`<${EstadoSemana} s=${s} />`}<//>
     ${cerrado ? html`<div class="aviso ambar">${cerrado}</div>` : null}
     ${grupos.length > 1 ? html`<${Filtro} valor=${g} onCambio=${setGrupo} opciones=${[{ v: null, t: `Todos ${hechos}/${activos.length}` }, ...grupos.map((x) => { const y = activos.filter((i) => de(i) === x); return { v: x, t: `${x} ${y.filter(contado).length}/${y.length}` }; })]} />` : null}

@@ -1,5 +1,5 @@
 // Piezas de interfaz compartidas: formato de números, tablas, insignias, ventanas.
-import { html, useState, useMemo, useEffect, useRef } from 'https://cdn.jsdelivr.net/npm/htm@3.1.1/preact/standalone.module.js';
+import { html, useState, useMemo, useEffect, useLayoutEffect, useRef } from 'https://cdn.jsdelivr.net/npm/htm@3.1.1/preact/standalone.module.js';
 export * from 'https://cdn.jsdelivr.net/npm/htm@3.1.1/preact/standalone.module.js';
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -91,7 +91,7 @@ export function Tabla({ cols, filas, clave = (f, i) => i, onFila, vacio = 'Sin d
 }
 
 const ENFOCABLES = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-export function Modal({ titulo, onCerrar, children, ancho }) {
+export function Modal({ titulo, ayuda, onCerrar, children, ancho }) {
   const caja = useRef(null);
   const idTitulo = useMemo(() => 'm' + Math.random().toString(36).slice(2), []);
   useEffect(() => {
@@ -114,14 +114,16 @@ export function Modal({ titulo, onCerrar, children, ancho }) {
   }, []);
   return html`<div class="modal-fondo" onClick=${(e) => e.target === e.currentTarget && onCerrar()}>
     <div class="modal" ref=${caja} tabIndex="-1" role="dialog" aria-modal="true" aria-labelledby=${idTitulo} style=${ancho ? `max-width:${ancho}` : ''}>
-      <div class="modal-cab"><h3 id=${idTitulo}>${titulo}</h3><button class="x" onClick=${onCerrar} aria-label="Cerrar">×</button></div>
+      <div class="modal-cab"><div class="modal-t"><h3 id=${idTitulo}>${titulo}</h3>${ayuda ? html`<${Info}>${ayuda}<//>` : null}</div><button class="x" onClick=${onCerrar} aria-label="Cerrar">×</button></div>
       <div class="modal-cuerpo">${children}</div>
     </div>
   </div>`;
 }
 
-export function Campo({ t, children, ayuda, cls }) {
-  return html`<label class=${'campo ' + (cls || '')}><span>${t}</span>${children}${ayuda ? html`<small>${ayuda}</small>` : null}</label>`;
+/** Campo con su etiqueta. `ayuda`: explicación, detrás del ícono (i). `nota`: dato o advertencia que debe verse siempre.
+ *  El ícono va al final del <label> (el CSS lo sube junto al título) para que tocar el título siga enfocando el campo. */
+export function Campo({ t, children, ayuda, nota, cls }) {
+  return html`<label class=${'campo ' + (ayuda ? 'con-info ' : '') + (cls || '')}><span>${t}</span>${children}${nota ? html`<small>${nota}</small>` : null}${ayuda ? html`<${Info}>${ayuda}<//>` : null}</label>`;
 }
 
 // Entrada numérica que acepta "1,234.50", "$300", "10%"
@@ -229,13 +231,44 @@ export function Chips({ items }) {
     : html`<div class=${'chip ' + (i.c || '')}><b>${i.v}</b><span>${i.t}</span></div>`))}</div>`;
 }
 
-/** Encabezado de pantalla. `ayuda`: explicación larga que solo se ve al tocar el ícono (i). */
+/** Ícono (i): el texto solo se ve al tocarlo, en una ventanita que se cierra al tocar fuera o con Escape. */
+export function Info({ children, t = 16 }) {
+  const [ver, setVer] = useState(false), caja = useRef(null), txt = useRef(null);
+  useLayoutEffect(() => {
+    if (!ver) return;
+    const e = txt.current, cerrar = () => setVer(false);
+    const poner = () => {
+      const b = caja.current.querySelector('button').getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight;
+      if (b.bottom < 0 || b.top > H) return cerrar(); // el ícono ya no está a la vista
+      e.style.maxHeight = e.style.top = e.style.bottom = '';
+      e.style.left = Math.max(12, Math.min(b.left - 10, W - e.offsetWidth - 12)) + 'px';
+      const abajo = H - b.bottom - 18, arriba = b.top - 18, sube = e.offsetHeight > abajo && arriba > abajo;
+      e.style.maxHeight = (sube ? arriba : abajo) + 'px';
+      if (sube) e.style.bottom = H - b.top + 6 + 'px'; else e.style.top = b.bottom + 6 + 'px';
+    };
+    poner();
+    const fuera = (x) => { if (!caja.current || !(caja.current.contains(x.target) || (x.type === 'focusin' && x.target.contains(caja.current)))) cerrar(); };
+    const mover = (x) => { if (x.target !== e) poner(); };
+    // En captura y sin dejarla pasar: Escape cierra solo el texto, no la ventana donde está.
+    const tecla = (x) => { if (x.key === 'Escape') { x.stopPropagation(); cerrar(); } };
+    document.addEventListener('pointerdown', fuera); document.addEventListener('focusin', fuera); document.addEventListener('keydown', tecla, true);
+    window.addEventListener('scroll', mover, true); window.addEventListener('resize', poner);
+    return () => {
+      document.removeEventListener('pointerdown', fuera); document.removeEventListener('focusin', fuera); document.removeEventListener('keydown', tecla, true);
+      window.removeEventListener('scroll', mover, true); window.removeEventListener('resize', poner);
+    };
+  }, [ver]);
+  // Dentro de un <label> o de un renglón que abre algo, tocar el texto no debe activar nada más (los enlaces sí).
+  return html`<span class="info" ref=${caja} onClick=${(e) => { e.stopPropagation(); if (!e.target.closest('a')) e.preventDefault(); }}>
+    <button type="button" class=${'ayuda-btn' + (ver ? ' on' : '')} title="Más información" aria-label="Más información" aria-expanded=${ver} onClick=${() => setVer(!ver)}><${Icono} n="info" t=${t} /></button>
+    ${ver ? html`<span class="info-txt" role="note" ref=${txt}>${children}</span>` : null}</span>`;
+}
+
+/** Encabezado de pantalla. `ayuda`: para qué sirve y cómo funciona, detrás del ícono (i). `sub`: solo datos del momento (fecha, conteo, estado). */
 export function Cab({ titulo, sub, ayuda, children }) {
-  const [ver, setVer] = useState(false);
   return html`<div class="cab"><div>
-      <div class="cab-t"><h1>${titulo}</h1>${ayuda ? html`<button class=${'ayuda-btn' + (ver ? ' on' : '')} title="Cómo funciona" aria-label="Cómo funciona" aria-expanded=${ver} onClick=${() => setVer(!ver)}><${Icono} n="info" t=${17} /></button>` : null}</div>
+      <div class="cab-t"><h1>${titulo}</h1>${ayuda ? html`<${Info} t=${18}>${ayuda}<//>` : null}</div>
       ${sub ? html`<p class="sub">${sub}</p>` : null}
-      ${ayuda && ver ? html`<div class="ayuda-txt">${ayuda}</div>` : null}
     </div><div class="acciones">${children}</div></div>`;
 }
 
