@@ -25,7 +25,7 @@ Para montar el sistema en un proyecto de Supabase **nuevo y vacío**: sin ventas
 
 1. Abre `instalar.sql` y cambia `ESCRIBE_AQUI_TU_CORREO` por el correo del paso 2. Está al inicio.
 2. Copia todo el archivo, pégalo en **SQL Editor** y presiona **Run**. Si Supabase avisa que el texto trae operaciones delicadas, es normal: confirma.
-3. Al final debe salir **Instalado**, con tu correo como `sudo_principal` y 44 tablas.
+3. Al final debe salir **Instalado**, con tu correo como `sudo_principal` y 45 tablas.
 
 Es todo o nada. Si sale un error, no se guardó ningún cambio: corrige lo que dice y vuelve a correrlo. Si la base ya tiene Barra o Cocina, se detiene sin tocarla.
 

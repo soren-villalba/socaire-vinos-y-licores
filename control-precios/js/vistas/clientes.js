@@ -3,6 +3,7 @@
 // Todo pasa por las funciones cp_cli_* (migraciones/2026-12-31_clientes.sql).
 import { html, useState, useEffect, Cab, Tabla, Campo, Modal, intentar, confirmar } from '../ui.js';
 import { rpc } from '../datos.js';
+import { EstadoCobro, FormaCobro } from '../cobros.js';
 
 const sistemas = (t) => [t.ubicacion_id && 'Barra', t.cocina_id && 'Cocina'].filter(Boolean);
 const cuantas = (n) => `${n} ${n === 1 ? 'tienda' : 'tiendas'}`;
@@ -15,8 +16,8 @@ function AltaTienda({ onAgregar, ocupado, t }) {
     <button class="btn" disabled=${ocupado || (!p.barra && !p.cocina)}>${t}</button></form>`;
 }
 
-function Ficha({ c, clientes, guardar, ocupado, onCerrar }) {
-  const [nombre, setNombre] = useState(c.nombre);
+function Ficha({ c, clientes, guardar, ocupado, onCerrar, cobros, cobrar }) {
+  const [nombre, setNombre] = useState(c.nombre), cobro = cobros && cobros.find((x) => x.cliente_id === c.id);
   const mover = async (t, id) => {
     const a = clientes.find((x) => x.id === id);
     if (!(await confirmar(`${t.nombre} pasará de ${c.nombre} a ${a.nombre} con sus botellas, semanas y usuarios.${t.ubicacion_id ? ` En Barra usará los items y recetas de Wansoft de ${a.nombre}.` : ''}`, { titulo: 'Pasar a otro cliente', ok: 'Pasar tienda' }))) return;
@@ -30,12 +31,15 @@ function Ficha({ c, clientes, guardar, ocupado, onCerrar }) {
     ${c.tiendas.map((t) => html`<div class="cli-tienda" key=${`${t.ubicacion_id}-${t.cocina_id}`}><b>${t.nombre}</b><span class="tenue">${sistemas(t).join(' y ')}${t.activa ? '' : ' (desactivada)'}</span>
       ${t.principal ? html`<small class="tenue">Almacén principal</small>` : clientes.length > 1 ? html`<select aria-label=${`Pasar ${t.nombre} a otro cliente`} disabled=${ocupado} value="" onChange=${(e) => { const id = Number(e.target.value); e.target.value = ''; if (id) mover(t, id); }}><option value="">Pasar a otro cliente…</option>${clientes.filter((x) => x.id !== c.id).map((x) => html`<option value=${x.id}>${x.nombre}</option>`)}</select>` : null}</div>`)}
     <${AltaTienda} t="Agregar tienda" ocupado=${ocupado} onAgregar=${(p) => guardar('cp_cli_tienda', { p: { ...p, cliente_id: c.id } }, 'Tienda agregada. Da acceso a su gente en Usuarios.')} />
+    ${cobros ? html`<${FormaCobro} key=${cobro && cobro.activo} c=${cobro} ocupado=${ocupado} onPoner=${(m, f) => cobrar('cp_cobro_poner', { p_cliente: c.id, p_monto: m, p_fecha: f }, 'Aviso de pago guardado')} onQuitar=${() => cobrar('cp_cobro_quitar', { p_cliente: c.id }, 'Aviso de pago quitado')} />` : null}
     ${c.tiendas.length ? null : html`<div class="barra-accion"><button class="btn peligro" disabled=${ocupado} onClick=${borrar}>Borrar cliente</button></div>`}<//>`;
 }
 
 export function Clientes({ recargar }) {
   const [xs, setXs] = useState(null), [falta, setFalta] = useState(''), [ver, setVer] = useState(null), [nuevo, setNuevo] = useState(false), [nombre, setNombre] = useState(''), [ocupado, setOcupado] = useState(false);
-  useEffect(() => { rpc('cp_cli_lista').then(setXs, (e) => setFalta(e.message)); }, []);
+  const [cobros, setCobros] = useState(null); // null = no es SUDO, o la base sin 2026-12-31_aviso_de_pago.sql: esa parte no se muestra
+  useEffect(() => { rpc('cp_cli_lista').then(setXs, (e) => setFalta(e.message)); rpc('cp_cobro_lista').then(setCobros, () => {}); }, []);
+  const cobrar = async (fn, args, ok) => { setOcupado(true); const r = await intentar(() => rpc(fn, args), ok); if (r) setCobros(r); setOcupado(false); };
   const guardar = async (fn, args, ok) => {
     setOcupado(true);
     const r = await intentar(() => rpc(fn, args), ok);
@@ -50,8 +54,9 @@ export function Clientes({ recargar }) {
   const c = xs.find((x) => x.id === ver);
   const lista = (k) => (x) => x.tiendas.filter((t) => t[k]).length;
   return html`<div>${cab}<${Tabla} filas=${xs} clave=${(x) => x.id} onFila=${(x) => setVer(x.id)} vacio="Todavía no hay clientes." cols=${[{ k: 'nombre', t: 'Cliente', principal: true }, { k: 'tiendas', t: 'Tiendas', v: (x) => x.tiendas.map((t) => t.nombre).join(', '), f: (v) => v || html`<span class="tenue">Sin tiendas</span>` },
-      { k: 'barra', t: 'En Barra', v: lista('ubicacion_id'), f: 'cant' }, { k: 'cocina', t: 'En Cocina', v: lista('cocina_id'), f: 'cant' }]} />
+      { k: 'barra', t: 'En Barra', v: lista('ubicacion_id'), f: 'cant' }, { k: 'cocina', t: 'En Cocina', v: lista('cocina_id'), f: 'cant' },
+      ...(cobros ? [{ k: 'cobro', t: 'Aviso de pago', v: (x) => { const y = cobros.find((z) => z.cliente_id === x.id && z.activo); return y ? y.fecha_corte : null; }, f: (_v, x) => html`<${EstadoCobro} c=${cobros.find((z) => z.cliente_id === x.id)} />` }] : [])]} />
     ${nuevo ? html`<${Modal} titulo="Nuevo cliente" onCerrar=${() => setNuevo(false)} ancho="440px"><form onSubmit=${crear}><${Campo} t="Nombre del cliente"><input value=${nombre} required onInput=${(e) => setNombre(e.target.value)} /><//>
       <div class="barra-accion"><button class="btn" disabled=${ocupado}>Crear y agregar tiendas</button><button type="button" class="btn sec" onClick=${() => setNuevo(false)}>Cancelar</button></div></form><//>` : null}
-    ${c ? html`<${Ficha} key=${c.id} ...${{ c, clientes: xs, guardar, ocupado }} onCerrar=${() => setVer(null)} />` : null}</div>`;
+    ${c ? html`<${Ficha} key=${c.id} ...${{ c, clientes: xs, guardar, ocupado, cobros, cobrar }} onCerrar=${() => setVer(null)} />` : null}</div>`;
 }

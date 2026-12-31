@@ -53,6 +53,7 @@ export function abrirBase() {
     salir: () => sb.auth.signOut(),
     /** ¿También tiene permiso en Barra? Solo para ofrecerle el enlace; si algo falla, no se ofrece. */
     enBarra: async () => { const { data } = await sb.rpc('cp_mi_acceso'); return !!data && (data.dueno || data.ubicaciones.length > 0); },
+    avisoPago: () => rpc('cp_aviso_pago'),
     /** Al entrar: las cocinas de la persona y los datos de la preferida (o la primera). */
     async abrir(preferida) {
       const r = await deUna(preferida); if (r) return r;
