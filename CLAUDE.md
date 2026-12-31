@@ -21,7 +21,7 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 
 ## Probar
 - Servidor: `node .claude/serve.mjs control-precios 5173` (o preview `control-precios`). Modo demo: `?demo` (no guarda).
-- Pruebas: `node control-precios/tests/<archivo>.test.mjs` (barras, bitacora, calc, config-barra, cocina-calc, cocina-carga, cocina-ventas, cocina-importar, pegado, peso, respaldo-*, salida, ubicaciones, wansoft). `importar` y `pdf` requieren un archivo como argumento (Excel v9 / PDF del proveedor).
+- Pruebas: `node control-precios/tests/<archivo>.test.mjs` (barras, bitacora, calc, config-barra, cocina-calc, cocina-carga, cocina-ventas, cocina-importar, mermas, pegado, peso, respaldo-*, salida, ubicaciones, wansoft). `importar` y `pdf` requieren un archivo como argumento (Excel v9 / PDF del proveedor).
 
 ## Convenciones de la app
 - Fórmulas espejo del Excel (`js/calc.js`). Única desviación aprobada: en `calcPreciosVenta`, un `precio_ref_con_iva` con `fecha_ref` posterior a la última venta manda sobre esa venta.
@@ -47,6 +47,7 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 - Pesajes append-only. No hay integración con Wansoft: los shots se teclean por pesaje o salen del Excel "Ventas por sucursal" en Pesar con reporte.
 - Reporte, items y recetas de Wansoft: `js/wansoft.js` (pruebas `tests/wansoft.test.mjs`, con datos inventados), pantallas `js/vistas/wansoft.js` (Items de Wansoft, Recetas) y `js/vistas/peso-corte.js`, migración `migraciones/2026-12-28_items_y_recetas_wansoft.sql`. Solo bebidas con licor quedan por decidir; comida, refrescos, cerveza y botellas completas no se cuentan salvo que la persona lo cambie. No se guarda ninguna venta ni importe del reporte.
 - Con varias botellas del mismo SKU hay que pesarlas todas y los shots se reparten según lo que bajó cada una. No se guarda ningún pesaje mientras haya bebidas vendidas sin decidir o sin receta.
+- Mermas (`js/mermas.js`, `js/vistas/mermas.js`): por periodo, barra y producto, según la fecha del pesaje. Suma todo lo que faltó, también dentro de la tolerancia; el sobrante va aparte. Sin SQL propio: el administrador usa los pesajes de `cp_suc_cargar` (sus barras, sin dinero) y solo Control de precios ve el costo. El operador nunca lo ve.
 - El repositorio es público: nunca subir reportes reales de Wansoft ni sus datos.
 
 ## Inventario de cocina (2026-12-29)
