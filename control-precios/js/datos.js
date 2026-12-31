@@ -57,6 +57,7 @@ const NUMS = {
   cp_ajustes: ['cantidad'],
   cp_unidades: ['precio_venta'],
   cp_traspaso_items: ['cantidad', 'cantidad_recibida', 'costo_unit', 'precio_unit'],
+  cp_ubicaciones: ['shot_ml', 'peso_tolerancia'],
   cp_densidades: ['densidad'],
   cp_botellas_peso: ['presentacion_ml', 'densidad', 'peso_lleno_g', 'liquido_g', 'tara_g', 'shot_ml', 'gramos_shot', 'shots'],
   cp_wansoft_recetas: ['ml'],

@@ -5,7 +5,7 @@ import { rpc, xlsx } from '../datos.js';
 import { round } from '../calc.js';
 import { SHOT_ML } from '../peso.js';
 import { leerLibro, unirItems, faltaEn, sugeridor } from '../wansoft.js';
-import { deCliente } from '../ubicaciones.js';
+import { deCliente, cfgDeCliente } from '../ubicaciones.js';
 import { useCliente, CampoCliente } from './ubicacion-ui.js';
 
 export const n1 = (v) => { const x = round(v, 1); return fmt.num(x, Number.isInteger(x) ? 0 : 1); };
@@ -112,8 +112,8 @@ function Sugerencias({ lista, cliente, db, cfg, onCerrar, recargar }) {
 export const useSugeridor = (db) => useMemo(() => sugeridor(db.productos, (db.botellas_peso || []).filter((b) => b.estado === 'En barra').map((b) => b.sku)), [db.productos, db.botellas_peso]);
 
 // ---------- Items ----------
-function WansoftItems_({ db, cfg, recargar }) {
-  const [cliente, setCliente] = useCliente(db);
+function WansoftItems_({ db, recargar }) {
+  const [cliente, setCliente] = useCliente(db), cfg = cfgDeCliente(db, cliente);
   const [reporte, setReporte] = useReporte(cliente);
   const guardados = useMemo(() => [deCliente(db.wansoft_items, cliente), deCliente(db.wansoft_recetas, cliente)], [db.wansoft_items, db.wansoft_recetas, cliente]);
   const [tipo, setTipo] = useState('licor');
@@ -178,8 +178,8 @@ function WansoftItems_({ db, cfg, recargar }) {
 }
 
 // ---------- Recetas ----------
-function Recetas_({ db, cfg, recargar, ir }) {
-  const [cliente, setCliente] = useCliente(db);
+function Recetas_({ db, recargar, ir }) {
+  const [cliente, setCliente] = useCliente(db), cfg = cfgDeCliente(db, cliente);
   const [reporte] = useReporte(cliente);
   const guardados = useMemo(() => [deCliente(db.wansoft_items, cliente), deCliente(db.wansoft_recetas, cliente)], [db.wansoft_items, db.wansoft_recetas, cliente]);
   const [ver, setVer] = useState('listas');

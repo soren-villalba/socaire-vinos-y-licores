@@ -40,7 +40,7 @@ export function Ventas({ db, calc, recargar, accion, limpiarAccion }) {
     { k: 'margenVenta', t: 'Margen s/venta', f: tasa },
   ];
   return html`<div>
-    <${Cab} titulo="Ventas" sub="Una fila por producto vendido." ayuda="El precio va en la misma base que el precio calculado (con IVA si así está en Configuración). Merma, rotura o regalo: precio 0. Toca una fila para corregirla o borrarla.">
+    <${Cab} titulo="Ventas" sub="Una fila por producto vendido." ayuda="El precio va en la misma base que el precio calculado (con IVA si así está en Configuración de precios). Merma, rotura o regalo: precio 0. Toca una fila para corregirla o borrarla.">
       <button class="btn" onClick=${() => setNueva(ventaVacia())}>+ Registrar venta</button>
     <//>
     <div class="filtros-linea">
@@ -141,7 +141,7 @@ export function FormVentaNueva({ inicial, db, calc, onCerrar, recargar, aviso })
       <div class="barra-accion"><button class="btn sec" onClick=${() => setF({ ...f, lineas: [...f.lineas, { sku: null, cantidad: 1, precio_unit: null }] })}>+ Otro producto</button>
         <${BotonPegar} db=${db} conPrecio titulo="Pegar los productos de la venta" boton="Agregar a la venta" ayuda="Pega lo que te pidió el cliente (WhatsApp, correo, Excel). Si trae precios, se usan; si no, se pone tu precio de hoy." onListo=${pegar} /></div>
       <div class="kv fuerte"><span>Total</span><b>${fmt.money(total)}</b></div>
-      <${Ayuda} t="Qué precio va aquí">En la misma base que el precio calculado (con IVA si así está en Configuración). Merma, rotura o regalo: precio 0.<//>
+      <${Ayuda} t="Qué precio va aquí">En la misma base que el precio calculado (con IVA si así está en Configuración de precios). Merma, rotura o regalo: precio 0.<//>
       <div class="barra-accion">
         <button class="btn" disabled=${guardando} onClick=${() => guardar(false)}>Guardar</button>
         <button class="btn sec" disabled=${guardando} onClick=${() => guardar(true)}>Guardar y registrar otra</button>
@@ -215,7 +215,7 @@ export function Compras({ db, calc, recargar }) {
     { k: 'estatus', t: 'Estatus', f: (v, c) => html`<span class="estatus-cel"><${Badge} v=${v} />${v === 'Por surtir' ? html`<button class="btn mini sec" onClick=${(e) => { e.stopPropagation(); recibir([c.id], 'esta compra'); }}>Recibir</button>` : null}</span>` },
   ];
   return html`<div>
-    <${Cab} titulo="Compras" sub="Pedidos y compras; marca Recibido lo que llegue." ayuda="Los pedidos generados en Decisiones del día entran como Por surtir. El costo aplica el IVA/IEPS de Configuración. Tu inventario inicial se carga como una compra. El costo de lo vendido (PEPS) consume primero las compras más antiguas.">
+    <${Cab} titulo="Compras" sub="Pedidos y compras; marca Recibido lo que llegue." ayuda="Los pedidos generados en Decisiones del día entran como Por surtir. El costo aplica el IVA/IEPS de Configuración de precios. Tu inventario inicial se carga como una compra. El costo de lo vendido (PEPS) consume primero las compras más antiguas.">
       <button class="btn sec" onClick=${() => setPegando(true)}>Pegar pedido</button>
       <button class="btn" onClick=${() => setEdit({ fecha: hoyISO(), sku: null, cantidad: 1, precio_lista: null, proveedor_factura: '', estatus: 'Recibido' })}>+ Registrar compra</button>
     <//>

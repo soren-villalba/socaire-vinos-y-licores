@@ -570,11 +570,13 @@ td.folio, th.folio { white-space: nowrap; }
 .usr-coc { display: flex; justify-content: space-between; align-items: center; gap: 4px 12px; flex-wrap: wrap; }
 .usr-coc .filtro { margin-bottom: 4px; }
 .usr-subs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0 12px; margin: 4px 0 8px; }
-.usr-cli { border-top: 1px solid var(--linea); padding: 8px 0; }
-.usr-cli:first-of-type { border-top: 0; }
-.usr-cli summary { cursor: pointer; font-weight: 600; }
-.usr-cli summary small { font-weight: 400; margin-left: 8px; }
-.usr-cli .usr-coc { padding-left: 14px; }
+.usr-coc small { display: block; }
+.usr-coc .x { align-self: center; }
+.usr-buscar { margin: 6px 0 12px; }
+.conf-barra > .campo { margin-bottom: 14px; }
+.altas { max-height: 50vh; overflow-y: auto; }
+.alta { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--linea); }
+.alta > .tenue { flex: 1 1 100%; }
 .cli-tienda { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--linea); }
 .cli-tienda > b { flex: 1 1 160px; font-weight: 600; }
 .cli-tienda select { flex: 0 1 200px; width: auto; }

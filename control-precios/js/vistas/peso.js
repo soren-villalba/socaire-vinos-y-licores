@@ -7,7 +7,7 @@ import { calcAlta, calcPesaje, baseDe, taraReferencia, densidadDe, resumenBotell
   skuNuevo, pareceCodigoBarras, validarProductoNuevo, PRESENTACIONES_ML } from '../peso.js';
 import { buscarCodigo } from './inventario.js';
 import { CampoUbicacion, useUbicacion, ubParaGuardar, nombreUbicacion } from './ubicacion-ui.js';
-import { hayVariasUbicaciones, capturasDe } from '../ubicaciones.js';
+import { hayVariasUbicaciones, capturasDe, cfgDeBarra } from '../ubicaciones.js';
 
 const ES_ETIQUETA = /^(\d{16})$/;
 const g = (v) => (typeof v === 'number' && Number.isFinite(v) ? `${fmt.num(v, Number.isInteger(v) ? 0 : 1)} g` : '');
@@ -27,7 +27,8 @@ function SinBase({ titulo }) {
 // Producto en el Catálogo: se elige o se escanea. Producto que no está: se da de alta ahí mismo (nombre, categoría, ml y,
 // si se escaneó, su código de barras), sin tocar existencias. Después de guardar, el producto se queda elegido para pesar
 // la siguiente botella igual (captura en serie en el celular); "Otro producto" lo limpia.
-function PesoAlta_({ db, cfg, recargar, ir }) {
+function PesoAlta_({ db, recargar, ir }) {
+  const [ub, setUb] = useUbicacion(db, 'peso'), cfg = cfgDeBarra(db, ub); // el shot y la tolerancia son de cada barra
   const [sku, setSku] = useState(null);
   const [unidad, setUnidad] = useState(null); // botella con código único Socaire (opcional)
   const [nuevo, setNuevo] = useState(null);   // { producto, categoria, ml, codigo, densidad } cuando no está en el Catálogo
@@ -36,7 +37,6 @@ function PesoAlta_({ db, cfg, recargar, ir }) {
   const [shotMl, setShotMl] = useState(shotCfg(cfg));
   const [sellada, setSellada] = useState(false);
   const [nota, setNota] = useState('');
-  const [ub, setUb] = useUbicacion(db, 'peso');
   const [guardando, setGuardando] = useState(false);
   const [serie, setSerie] = useState(0); // botellas dadas de alta en esta captura
   const refPeso = useRef(null);
@@ -127,7 +127,7 @@ function PesoAlta_({ db, cfg, recargar, ir }) {
             <input value=${nuevo.producto} autoFocus onInput=${(e) => setN('producto')(e.target.value)} /><//>
           <${Campo} t="Categoría"><select value=${nuevo.categoria} onChange=${(e) => setN('categoria')(e.target.value)}>
             ${porCategoria.map((c) => html`<option value=${c} selected=${c === nuevo.categoria}>${c}</option>`)}</select><//>
-          ${!catDens(nuevo.categoria) ? html`<${Campo} t="Densidad (g/ml)" ayuda="Esta categoría no tiene densidad en Configuración. Destilados ≈ 0.95, vinos ≈ 0.99, licores dulces ≈ 1.1.">
+          ${!catDens(nuevo.categoria) ? html`<${Campo} t="Densidad (g/ml)" ayuda="Esta categoría no tiene densidad en Configuración de precios. Destilados ≈ 0.95, vinos ≈ 0.99, licores dulces ≈ 1.1.">
             <${NumInput} value=${nuevo.densidad} onInput=${setN('densidad')} placeholder="ej. 0.95" /><//>` : null}
           <${Campo} t="Presentación (ml)"><${NumInput} value=${nuevo.ml} onInput=${setN('ml')} />
             <div class="ml-rapido">${PRESENTACIONES_ML.map((m) => html`<button type="button" class=${'btn mini sec' + (Number(nuevo.ml) === m ? ' on' : '')} onClick=${() => setN('ml')(m)}>${fmt.num(m)}</button>`)}</div><//>
@@ -143,10 +143,10 @@ function PesoAlta_({ db, cfg, recargar, ir }) {
         ${p ? html`<dl class="resumen">
           <dt>Categoría</dt><dd>${p.categoria}</dd>
           <dt>Presentación</dt><dd>${p.presentacion_ml ? `${fmt.num(p.presentacion_ml)} ml` : 'sin dato'}</dd>
-          <dt>Densidad</dt><dd>${densidad ? `${fmt.num(densidad, 2)} g/ml` : nuevo ? 'falta' : db.sucursal ? 'Falta: avisa a quien lleva Control de precios' : html`<button class="enlace" onClick=${() => ir('config')}>Falta: agrégala en Configuración</button>`}</dd>
+          <dt>Densidad</dt><dd>${densidad ? `${fmt.num(densidad, 2)} g/ml` : nuevo ? 'falta' : db.sucursal ? 'Falta: avisa a quien lleva Control de precios' : html`<button class="enlace" onClick=${() => ir('config-precios')}>Falta: agrégala en Configuración de precios</button>`}</dd>
           ${taraRef ? html`<dt>Vidrio de otras botellas</dt><dd>${g(taraRef)}</dd>` : null}
         </dl>` : null}
-        <${CampoUbicacion} db=${db} value=${ub} onChange=${setUb} t="Barra / ubicación" />
+        <${CampoUbicacion} db=${db} value=${ub} onChange=${(id) => { setUb(id); setShotMl(shotCfg(cfgDeBarra(db, id))); }} t="Barra / ubicación" />
       </div>
       <div class="tarjeta"><h3>Pesaje inicial</h3>
         <div class="rejilla2">
@@ -173,7 +173,7 @@ function PesoAlta_({ db, cfg, recargar, ir }) {
 }
 
 // ---------- Pesar botella ----------
-function PesoPesar_({ db, cfg, recargar, sub, ir }) {
+function PesoPesar_({ db, recargar, sub, ir }) {
   const abiertas = db.botellas_peso.filter((b) => b.estado === 'En barra');
   const [id, setId] = useState(() => (abiertas.some((b) => String(b.id) === sub) ? Number(sub) : abiertas.length === 1 ? abiertas[0].id : null));
   const [peso, setPeso] = useState(null);
@@ -183,7 +183,7 @@ function PesoPesar_({ db, cfg, recargar, sub, ir }) {
   const [nota, setNota] = useState('');
   const [guardando, setGuardando] = useState(false);
 
-  const b = abiertas.find((x) => x.id === id);
+  const b = abiertas.find((x) => x.id === id), cfg = cfgDeBarra(db, b && b.ubicacion_id);
   const base = b ? baseDe(b, db.pesajes) : null, cap = b ? capturasDe(db, 'peso').get(String(b.id)) : null;
   const r = b && peso ? calcPesaje({ botella: b, baseG: base, pesoBrutoG: peso, shotsVendidos: vendidos, tolerancia: tolCfg(cfg) }) : null;
 

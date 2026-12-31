@@ -1,6 +1,6 @@
 // Aplicación: inicio de sesión, carga de datos, menú y navegación.
 import { html, render, useState, useEffect, useMemo, Toasts, toast, Logo, Icono, Confirmaciones, TemaSwitch, BotonPanel, CambioApp, MenuCuenta, Pestanas } from './ui.js';
-import { sb, cargar, miAcceso, enSucursal, GRUPOS } from './datos.js';
+import { sb, rpc, cargar, miAcceso, enSucursal, GRUPOS } from './datos.js';
 import { calcularTodo, hoyISO } from './calc.js';
 import { Inicio, Tablero, ComprasDia, PreciosVenta } from './vistas/consulta.js';
 import { Captura } from './vistas/captura.js';
@@ -20,6 +20,8 @@ import { WansoftItems, Recetas } from './vistas/wansoft.js';
 import { Usuarios, apiUsuarios, MiClave, cambiarClavePropia } from './usuarios.js';
 import { Sucursal } from './sucursal.js';
 import { Clientes } from './vistas/clientes.js';
+import { ConfigBarras } from './vistas/config-barra.js';
+import { AvisoAltas } from './avisos.js';
 
 const apiUsr = apiUsuarios(sb);
 
@@ -54,7 +56,8 @@ const RUTAS = [
   { r: 'peso-alta', t: 'Alta de botella', V: PesoAlta, padre: 'peso' },
   { r: 'peso-items', t: 'Items de Wansoft', V: WansoftItems, padre: 'peso' },
   { r: 'peso-recetas', t: 'Recetas', V: Recetas, padre: 'peso' },
-  { r: 'config', t: 'Configuración', i: 'ajustes', V: Config },
+  { r: 'config', t: 'Configuración', i: 'ajustes', V: ConfigBarras },
+  { r: 'config-precios', t: 'Configuración de precios', i: 'etiqueta', V: Config },
   { r: 'clientes', t: 'Clientes', i: 'edificio', V: Clientes },
   { r: 'usuarios', t: 'Usuarios', i: 'usuarios', V: () => html`<${Usuarios} api=${apiUsr} />` },
   { r: 'datos', t: 'Datos y respaldo', i: 'datos', V: Datos },
@@ -70,7 +73,7 @@ const MENU = [
   { g: 'Día', items: ['inicio', 'captura', 'decisiones'] },
   { g: 'Registros', items: ['ventas', 'cotizaciones', 'compras'] },
   { g: 'Almacén', items: ['inventario', 'peso'] },
-  { g: 'Más', items: ['analisis', 'productos', 'clientes', 'usuarios', 'config', 'datos'] },
+  { g: 'Más', items: ['analisis', 'productos', 'clientes', 'usuarios', 'config', 'config-precios', 'datos'] },
 ];
 const itemMenu = (k) => (SECCIONES[k] ? { r: k, t: SECCIONES[k].t, i: SECCIONES[k].i, href: SECCIONES[k].rutas[0] } : { ...RUTAS.find((x) => x.r === k), href: k });
 const BARRA_MOVIL = ['inicio', 'decisiones', 'ventas', 'cotizaciones'];
@@ -170,7 +173,7 @@ function App() {
   if (!sesion) return html`<${Login} />`;
   const meta = sesion.user.user_metadata || {}, guardarClave = (c) => cambiarClavePropia(sb, c);
   if (acceso && (acceso.dueno || acceso.ubicaciones.length) && meta.cambiar_clave) return html`<${MiClave} correo=${sesion.user.email} guardar=${guardarClave} onSalir=${() => sb.auth.signOut()} />`;
-  if (acceso && !acceso.dueno && acceso.ubicaciones.length) return html`<${Sucursal} sesion=${sesion} ubicaciones=${acceso.ubicaciones} cocina=${acceso.cocina} ruta=${ruta} />`;
+  if (acceso && !acceso.dueno && acceso.ubicaciones.length) return html`<${Sucursal} sesion=${sesion} ubicaciones=${acceso.ubicaciones} cocina=${acceso.cocina} ruta=${ruta} onAcceso=${async () => setAcceso(await miAcceso())} />`;
   if (acceso && !acceso.dueno) return html`<div class="login"><div class="login-caja">
     <h1>Sin acceso</h1><p>El usuario <b>${sesion.user.email}</b> no tiene acceso a Barra. Pide a un administrador que lo agregue.</p>
     ${acceso.cocina === false ? null : html`<p><a href="cocina/">Ir a Inventario de cocina</a></p>`}
@@ -202,6 +205,7 @@ function App() {
       <button class=${menu ? 'on' : ''} onClick=${() => setMenu(!menu)}><${Icono} n="menu" t=${21} /><small>Más</small></button>
     </nav>
     ${clave ? html`<${MiClave} correo=${sesion.user.email} guardar=${guardarClave} onListo=${() => setClave(false)} onCerrar=${() => setClave(false)} />` : null}
+    ${DEMO ? null : html`<${AvisoAltas} usuario=${sesion.user.id} leer=${() => rpc('cp_avisos_altas')} vistas=${(id) => rpc('cp_avisos_vistos', { p_hasta: id })} clientes="#/clientes" />`}
     <${Toasts} />
     <${Confirmaciones} />
   </div>`;

@@ -21,7 +21,7 @@ export function Captura({ db, calc, recargar, ir }) {
   const [cargando, setCargando] = useState(false);
   const [listo, setListo] = useState(null); // última carga hecha aquí: siguiente paso y deshacer
   const [vista, setVista] = useState('revisar');
-  // Preferencias fijas (Configuración → Captura del día)
+  // Preferencias fijas (Configuración de precios → Captura del día)
   const usarImporte = db.config.cap_usar_importe !== false;
   const incluirDudosos = db.config.cap_incluir_dudosos !== false;
 

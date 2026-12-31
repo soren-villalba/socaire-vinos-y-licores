@@ -114,7 +114,7 @@ function EditorCotizacion({ cot, db, calc, recargar, onCerrar, onDuplicar, hacer
     const ok = await intentar(() => borrar('cp_cotizaciones', { id: c.id }).then(() => true), 'Cotización borrada');
     if (ok) { await recargar(['cotizaciones']); onCerrar(); }
   };
-  // Pasa la cotización a Ventas: mismo precio (con descuento), en la base de la venta (con IVA si así está en Configuración).
+  // Pasa la cotización a Ventas: mismo precio (con descuento), en la base de la venta (con IVA si así está en Configuración de precios).
   const aVenta = () => {
     const iva = aplicados(db.config).iva;
     const conSku = lineas.filter((l) => l.sku && l.cantidad > 0 && l.precio !== null);

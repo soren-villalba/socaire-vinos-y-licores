@@ -2,7 +2,6 @@
 // Los permisos los decide la base (migraciones/2026-12-29_usuarios.sql). Las cuentas y contraseñas las crea la función
 // "usuarios" de Supabase (supabase/functions/usuarios), porque necesitan una llave que nunca debe llegar a la página.
 import { html, useState, useEffect, Cab, Tabla, Campo, Modal, intentar, toast, confirmar } from './ui.js';
-import { porCliente } from './ubicaciones.js';
 
 const falla = (m) => { throw new Error(m); };
 export function apiUsuarios(sb) {
@@ -63,6 +62,24 @@ const ROL = { admin: 'Administrador', operador: 'Operador' };
 const Interruptor = ({ v, onCambio, t, chico }) => html`<button type="button" class=${'tema-switch usr-switch' + (chico ? ' chico' : '')} role="switch" aria-checked=${v} aria-label=${chico ? t : null} title=${chico ? t : null}
   onClick=${(e) => { e.stopPropagation(); onCambio(!v); }}>${chico ? null : html`<span>${t}</span>`}<span class="pista" aria-hidden="true"><span class="perilla"></span></span></button>`;
 
+const plano = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** Busca por nombre de la tienda o del cliente. La lista sigue abierta al elegir, para agregar varias de un cliente seguidas. */
+function BuscarTienda({ tiendas, etiqueta, onElegir }) {
+  const [txt, setTxt] = useState(''), [abierto, setAbierto] = useState(false), [pos, setPos] = useState(0);
+  const palabras = plano(txt).split(/\s+/).filter(Boolean), hay = tiendas.filter((t) => { const h = plano(`${t.nombre} ${t.cliente || ''}`); return palabras.every((w) => h.includes(w)); });
+  const ops = hay.slice(0, 12), i = Math.min(pos, Math.max(0, ops.length - 1));
+  const tecla = (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setAbierto(true); setPos((i + (e.key === 'ArrowDown' ? 1 : ops.length - 1)) % Math.max(1, ops.length)); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (abierto && ops[i]) onElegir(ops[i]); } // no manda el formulario
+    else if (e.key === 'Escape' && abierto) { e.stopPropagation(); setAbierto(false); }
+  };
+  if (!tiendas.length) return null;
+  return html`<div class="usr-buscar"><span class="selprod"><input role="combobox" aria-expanded=${abierto} aria-label=${etiqueta} autocomplete="off" value=${txt} placeholder=${`${etiqueta}: busca por tienda o cliente`}
+      onFocus=${() => setAbierto(true)} onClick=${() => setAbierto(true)} onBlur=${() => { setAbierto(false); setTxt(''); }} onKeyDown=${tecla} onInput=${(e) => { setTxt(e.target.value); setPos(0); setAbierto(true); }} />
+    ${abierto ? html`<ul class="selprod-lista" role="listbox">${ops.length ? ops.map((t, n) => html`<li role="option" key=${t.id} aria-selected=${n === i} class=${n === i ? 'on' : ''} onMouseDown=${(e) => { e.preventDefault(); onElegir(t); }}>${t.nombre}<small>${t.cliente || ''}</small></li>`) : html`<li class="vacio">No encontré esa tienda o cliente.</li>`}
+      ${hay.length > ops.length ? html`<li class="vacio">Hay ${hay.length - ops.length} más: escribe para encontrarla.</li>` : null}</ul>` : null}</span></div>`;
+}
+
 /** SUDO: entra a todo y nadie se lo puede quitar (migraciones/2026-12-31_sudo.sql). Aquí solo se ve; su nombre lo cambia esa persona o el principal. */
 function FichaSudo({ d, x, api, onCerrar, onGuardado, onClave, onSudo }) {
   const [nombre, setNombre] = useState(x.nombre || ''), puede = x.yo || d.principal;
@@ -80,7 +97,6 @@ function Editor({ d, x, api, onCerrar, onGuardado, onEntrega, onClave, onQuitar,
   // En los dos sistemas: una fila por sucursal, con "No entra", Operador o Administrador.
   const filas = (lugares, tengo) => lugares.map((u) => ({ id: u.id, rol: (tengo.find((y) => y.id === u.id) || {}).rol || null }));
   const [p, setP] = useState(() => ({ ...VACIA, ...x, activo: !x || !x.barra.length || x.barra.some((y) => y.activo), barra: filas(d.ubicaciones, x ? x.barra : []), cocinas: filas(d.cocinas, x ? x.cocinas : []) }));
-  const [abiertos] = useState(() => new Set([...d.ubicaciones.filter((u) => x && x.barra.some((y) => y.id === u.id)), ...d.cocinas.filter((u) => x && x.cocinas.some((y) => y.id === u.id))].map((u) => u.cliente_id)));
   const [creada, setCreada] = useState(null), [ocupado, setOcupado] = useState(false);
   const correo = p.correo.trim().toLowerCase();
   const poner = (k, id, rol) => setP({ ...p, [k]: p[k].map((c) => (c.id === id ? { id, rol } : c)) });
@@ -103,12 +119,16 @@ function Editor({ d, x, api, onCerrar, onGuardado, onEntrega, onClave, onQuitar,
     setOcupado(false);
   };
   const boton = (on, t, f, off) => html`<button type="button" class=${'fbtn' + (on ? ' on' : '')} aria-pressed=${on} disabled=${off} onClick=${f}>${t}</button>`;
-  // Con varios clientes, las tiendas van bajo su cliente; se abre solo el que la persona ya usa.
-  const varios = (d.clientes || []).length > 1;
-  const lugares = (k, xs, yo) => (!varios ? tiendas(k, xs, yo) : porCliente(d.clientes, xs).map((g) => { const n = g.tiendas.filter((t) => p[k].find((y) => y.id === t.id).rol).length;
-    return html`<details class="usr-cli" key=${g.id} open=${abiertos.has(g.id)}><summary>${g.nombre}<small class="tenue">${n ? `${n} de ${g.tiendas.length} ${g.tiendas.length === 1 ? 'tienda' : 'tiendas'}` : 'No entra'}</small></summary>${tiendas(k, g.tiendas, yo)}</details>`; }));
-  const tiendas = (k, xs, yo) => xs.map((c) => { const r = p[k].find((y) => y.id === c.id).rol;
-    return html`<div class="usr-coc"><span>${c.nombre}</span><div class="filtro">${[[null, 'No entra'], ['operador', 'Operador'], ['admin', 'Administrador']].map(([v, t]) => boton(r === v, t, () => poner(k, c.id, v), yo && r === 'admin' && v !== 'admin'))}</div></div>`; });
+  // Pocas tiendas: todas a la vista. Con varios clientes o muchas tiendas: solo las que tiene, y un buscador para agregar más.
+  const buscar = (d.clientes || []).length > 1, cliente = (c) => (buscar ? ((d.clientes || []).find((k) => k.id === c.cliente_id) || {}).nombre : null);
+  const fila = (k, c, yo, opciones) => { const r = p[k].find((y) => y.id === c.id).rol, fijo = yo && r === 'admin';
+    return html`<div class="usr-coc" key=${c.id}><span>${c.nombre}${cliente(c) ? html`<small class="tenue">${cliente(c)}</small>` : null}</span><div class="filtro">${opciones.map(([v, t]) => boton(r === v, t, () => poner(k, c.id, v), fijo && v !== 'admin'))}
+      ${opciones.length < 3 ? html`<button type="button" class="x" disabled=${fijo} aria-label=${`Quitar ${c.nombre}`} title="Quitar" onClick=${() => poner(k, c.id, null)}>×</button>` : null}</div></div>`; };
+  const ROLES = [['operador', 'Operador'], ['admin', 'Administrador']];
+  const lugares = (k, xs, yo) => { if (!buscar && xs.length <= 8) return xs.map((c) => fila(k, c, yo, [[null, 'No entra'], ...ROLES]));
+    const rol = (c) => p[k].find((y) => y.id === c.id).rol, suyas = xs.filter(rol);
+    return html`${suyas.length ? suyas.map((c) => fila(k, c, yo, ROLES)) : html`<p class="nota">No entra a ninguna.</p>`}
+      <${BuscarTienda} tiendas=${xs.filter((c) => !rol(c)).map((c) => ({ ...c, cliente: cliente(c) }))} etiqueta=${k === 'barra' ? 'Agregar barra' : 'Agregar cocina'} onElegir=${(c) => poner(k, c.id, 'operador')} />`; };
   return html`<${Modal} titulo=${nueva ? 'Nueva persona' : x.nombre || x.correo} onCerrar=${onCerrar} ancho="560px"><form class="usr-forma" onSubmit=${guardar}>
     <div class="rejilla2"><${Campo} t="Nombre"><input value=${p.nombre || ''} required onInput=${(e) => setP({ ...p, nombre: e.target.value })} /><//>
       <${Campo} t="Correo"><input type="email" value=${p.correo} required disabled=${!nueva} onInput=${(e) => setP({ ...p, correo: e.target.value })} /><//></div>
