@@ -48,7 +48,7 @@ export function Clientes({ recargar }) {
     return r;
   };
   const crear = async (e) => { e.preventDefault(); const r = await guardar('cp_cli_guardar', { p: { nombre } }, 'Cliente creado'); if (r) { setNuevo(false); setNombre(''); setVer(r.id); } };
-  const cab = html`<${Cab} titulo="Clientes" sub="Cada cliente con sus tiendas." ayuda="Cada persona entra solo a las tiendas que le des en Usuarios, así que un cliente no ve nada de otro. Los items y recetas de Wansoft de Barra son de cada cliente; el catálogo de botellas, sin precios, es común.">${xs ? html`<button class="btn" onClick=${() => setNuevo(true)}>Nuevo cliente</button>` : null}<//>`;
+  const cab = html`<${Cab} titulo="Clientes" ayuda="Cada cliente con sus tiendas. Cada persona entra solo a las tiendas que le des en Usuarios, así que un cliente no ve nada de otro. Los items y recetas de Wansoft de Barra son de cada cliente; el catálogo de botellas, sin precios, es común.">${xs ? html`<button class="btn" onClick=${() => setNuevo(true)}>Nuevo cliente</button>` : null}<//>`;
   if (falta) return html`<div>${cab}<div class="aviso ambar">${/actualización/.test(falta) ? html`Falta preparar la base para los clientes. Hay que ejecutar en Supabase <span class="mono">migraciones/2026-12-31_clientes.sql</span> y recargar.` : falta}</div></div>`;
   if (!xs) return html`<div>${cab}<div class="vacio">Cargando…</div></div>`;
   const c = xs.find((x) => x.id === ver);

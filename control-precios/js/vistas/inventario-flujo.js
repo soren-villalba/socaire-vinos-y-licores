@@ -37,7 +37,7 @@ export function InvExistencias({ db, calc }) {
     { k: 'max', t: 'Máximo', f: 'cant' },
     { k: 'estado', t: 'Estado', f: (v) => html`<span class=${'badge ' + color[v]}>${v}</span>` },
   ];
-  return html`<${Cab} titulo="Existencias" sub=${varias ? 'Botellas de la empresa y en cada ubicación.' : 'Botellas en almacén según compras recibidas, salidas y ajustes.'}
+  return html`<${Cab} titulo="Existencias"
     ayuda="Existencia = compras recibidas − ventas ± ajustes de inventario. 'En camino' son pedidos al proveedor que aún no recibes. El mínimo y el máximo se capturan en el Catálogo. Con varias ubicaciones, 'Total empresa' suma todas más lo que viaja en un traspaso (En tránsito); el mínimo y máximo se comparan contra el total.">
   <//>
   <${Chips} items=${[{ v: fmt.cant(todas.reduce((s, x) => s + Math.max(x.existencia, 0), 0)), t: 'Botellas en total' },
@@ -137,8 +137,7 @@ export function InvRecibir({ db, calc, recargar }) {
       ${v ? html`<button class="x-mini" title="Quitar" aria-label=${'Quitar ' + f.producto} onClick=${() => { const n = { ...escRef.current }; delete n[f.sku]; set(n); }}>×</button>` : null}</span>` },
     { k: 'dif', t: 'Diferencia', f: (v, f) => f.fuera ? html`<span class="neg">No está en este pedido</span>` : html`<b class=${v < 0 ? 'ambar-t' : v > 0 ? 'neg' : 'pos'}>${v > 0 ? '+' : ''}${fmt.cant(v)}${v === 0 ? ' ✓' : ''}</b>` },
   ];
-  return html`<${Cab} titulo="Recibir mercancía" sub="Escanea lo que llega y compáralo contra el pedido al proveedor."
-    ayuda="Aquí aparecen los pedidos en estado 'Por surtir' (los que generas en Decisiones del día). Escanea lo que llegó: lo recibido pasa a existencia y lo que falte sigue por surtir. Si llega de más, el excedente no se suma; regístralo como compra aparte.">
+  return html`<${Cab} titulo="Recibir mercancía" ayuda="Escanea lo que llega y compáralo contra el pedido al proveedor. Aquí aparecen los pedidos en estado 'Por surtir' (los que generas en Decisiones del día). Escanea lo que llegó: lo recibido pasa a existencia y lo que falte sigue por surtir. Si llega de más, el excedente no se suma; regístralo como compra aparte.">
   <//>
   ${!folios.length ? html`<p class="nota">No hay pedidos por recibir. Cuando generes un pedido en Decisiones del día aparecerá aquí.</p>` : html`
     <div class="filtros-linea"><${Campo} t="Pedido a recibir"><select value=${actual} onChange=${(e) => cambiaFolio(e.target.value)}>
@@ -274,8 +273,7 @@ export function InvSurtir({ db, calc, recargar }) {
     { k: 'precio', t: 'Precio unit.', sort: false, f: (v, f) => html`<span class="inv-celda"><${NumInput} value=${v} onInput=${(n) => setPrecios({ ...precios, [f.sku]: n })} /></span>` },
     { k: 'importe', t: 'Importe', f: 'money' },
   ];
-  return html`<${Cab} titulo="Surtir pedido" sub="Escanea lo que sale para un distribuidor; al registrar, se descuenta de la existencia."
-    ayuda="Cada salida se guarda como una venta (la misma de la pantalla Ventas), con el precio de venta actual, que puedes cambiar renglón por renglón. Si el pedido viene de una cotización, cárgala para ver lo pedido contra lo surtido. La factura sigue haciéndose en Wansoft: pon su folio en el campo Cliente / folio.">
+  return html`<${Cab} titulo="Surtir pedido" ayuda="Escanea lo que sale para un distribuidor; al registrar, se descuenta de la existencia. Cada salida se guarda como una venta (la misma de la pantalla Ventas), con el precio de venta actual, que puedes cambiar renglón por renglón. Si el pedido viene de una cotización, cárgala para ver lo pedido contra lo surtido. La factura sigue haciéndose en Wansoft: pon su folio en el campo Cliente / folio.">
   <//>
   <div class="rejilla2 filtros-surtir">
     <${Campo} t="Cliente / folio del pedido"><input value=${cliente} onInput=${(e) => setCliente(e.target.value)} placeholder="Ej. Distribuidora Norte · F-1234" /><//>

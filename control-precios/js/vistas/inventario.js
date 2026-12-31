@@ -1,6 +1,6 @@
 // Inventario con pistola de códigos de barras: escanear, conteo físico, códigos por producto y movimientos.
 // La existencia sigue siendo: compras recibidas − ventas ± ajustes (en botellas). Aquí solo se registran códigos y ajustes.
-import { html, useState, useMemo, useEffect, useRef, fmt, Tabla, Chips, Cab, Campo, NumInput, Modal, SelProducto, Filtro, intentar, toast, confirmar, Icono, Badge } from '../ui.js';
+import { html, useState, useMemo, useEffect, useRef, fmt, Tabla, Chips, Cab, Campo, Info, NumInput, Modal, SelProducto, Filtro, intentar, toast, confirmar, Icono, Badge } from '../ui.js';
 import { insertar, borrar, sb, rpc } from '../datos.js';
 import { hoyISO } from '../calc.js';
 import { codigoLegible } from '../barras.js';
@@ -110,8 +110,7 @@ export function InvEscaneo({ db, calc, recargar }) {
   const v = u ? pv.get(u.p.sku) || {} : null;
   const bajo = u && u.p.stock_min !== null && u.p.stock_min !== undefined && e.existencia < u.p.stock_min;
   return html`<${Pestana}>
-    <${Cab} titulo="Escanear" sub="Pasa la pistola por una botella o caja para ver su precio y existencia."
-      ayuda="Cada botella o caja trae un código de barras. La primera vez que escanees uno que la app no conoce, te pedirá ligarlo a un producto; después se reconoce solo.">
+    <${Cab} titulo="Escanear" ayuda="Pasa la pistola por una botella o caja para ver su precio y existencia. Cada botella o caja trae un código de barras. La primera vez que escanees uno que la app no conoce, te pedirá ligarlo a un producto; después se reconoce solo.">
     <//>
     <${CampoEscaneo} onCodigo=${leer} />
     ${u ? html`<div class="tarjeta esc-card">
@@ -349,8 +348,7 @@ export function InvConteo({ db, calc, recargar }) {
     { k: 'dif', t: 'Diferencia', f: (v) => html`<b class=${v < 0 ? 'neg' : v > 0 ? 'pos' : ''}>${v > 0 ? '+' : ''}${fmt.cant(v)}</b>` },
   ];
   return html`<${Pestana}>
-    <${Cab} titulo="Conteo físico" sub="Escanea lo que hay en el almacén. Al terminar, la app ajusta la existencia a lo que contaste."
-      ayuda="Cada escaneo de botella suma 1; cada caja suma las botellas que trae. Puedes corregir la cifra a mano. Nada cambia en la existencia hasta que presionas Aplicar conteo. Para el inventario inicial, activa la casilla de dejar en 0 lo no contado.">
+    <${Cab} titulo="Conteo físico" ayuda="Escanea lo que hay en el almacén. Al terminar, la app ajusta la existencia a lo que contaste. Cada escaneo de botella suma 1; cada caja suma las botellas que trae. Puedes corregir la cifra a mano. Nada cambia en la existencia hasta que presionas Aplicar conteo. Para el inventario inicial, activa la casilla de dejar en 0 lo no contado.">
       <${BotonPegar} db=${db} titulo="Pegar un conteo" boton="Sumar al conteo" ayuda="Pega lo que contaste a mano (producto y cantidad por renglón). Se suma a lo escaneado; después revisas las diferencias contra el sistema antes de aplicar." onListo=${pegarConteo} />
       <button class="btn sec" disabled=${!filas.length} onClick=${vaciar}>Borrar conteo</button>
     <//>
@@ -367,8 +365,7 @@ export function InvConteo({ db, calc, recargar }) {
       { v: fmt.num(filas.filter((f) => f.dif !== 0).length), t: 'Con diferencia', c: 'ambar' }, { v: fmt.num(sinContar.length), t: 'Con existencia, sin contar', c: 'gris' }]} />
     ${filas.length ? html`<div class="filtros-linea"><${Campo} t="Buscar en el conteo"><input value=${buscar} onInput=${(e) => setBuscar(e.target.value)} placeholder="Nombre o SKU" /><//></div>` : null}
     <${Tabla} cols=${cols} filas=${filasV} clave=${(f) => f.sku} vacio="Todavía no hay productos contados. Escanea el primero." />
-    ${faltantes.length ? html`<div class="tarjeta"><h3>Botellas con código que no has escaneado (${faltantes.length})</h3>
-      <p class="nota">El sistema las tiene en almacén, de productos que ya contaste. Si no las encuentras, son las que faltan. Este listado no cambia nada por sí solo.</p>
+    ${faltantes.length ? html`<div class="tarjeta"><h3>Botellas con código que no has escaneado (${faltantes.length})<${Info}>El sistema las tiene en almacén, de productos que ya contaste. Si no las encuentras, son las que faltan. Este listado no cambia nada por sí solo.<//></h3>
       <${Tabla} cols=${[{ k: 'serie', t: 'Código único', cls: 'mono' }, { k: 'sku', t: 'Producto', principal: true, f: (v) => (db.productos.find((p) => p.sku === v) || { producto: v }).producto },
         { k: 'fecha_alta', t: 'Llegó', f: 'fecha' }, { k: 'folio_compra', t: 'Pedido', f: (v) => v || '—' }]} filas=${faltantes} clave=${(u) => u.id} /></div>` : null}
     ${raras.length ? html`<div class="tarjeta"><h3>Escaneadas que no deberían estar en el almacén (${raras.length})</h3>
@@ -412,8 +409,7 @@ export function InvCodigos({ db, recargar }) {
         <span class="mono">${c.codigo}</span><small>${c.tipo === 'caja' ? `caja ×${fmt.cant(c.unidades)}` : 'botella'}</small>
         <button class="x-mini" title="Quitar código" aria-label=${'Quitar código ' + c.codigo} onClick=${(e) => { e.stopPropagation(); quitar(c); }}>×</button></span>`)}</span>` : html`<span class="tenue">Sin código</span>` },
   ];
-  return html`<${Cab} titulo="Códigos de barras" sub="Liga el código de cada botella y de cada caja a su producto."
-    ayuda="Una botella puede tener su código de fábrica (EAN) y la caja otro. Basta escanear el código con la pistola en la ventana de nuevo código; si un producto no trae código, imprime una etiqueta propia (Code 128) con el SKU.">
+  return html`<${Cab} titulo="Códigos de barras" ayuda="Liga el código de cada botella y de cada caja a su producto. Una botella puede tener su código de fábrica (EAN) y la caja otro. Basta escanear el código con la pistola en la ventana de nuevo código; si un producto no trae código, imprime una etiqueta propia (Code 128) con el SKU.">
     <button class="btn" onClick=${() => setLigar('')}>+ Nuevo código</button>
   <//>
   <${Chips} items=${[{ v: fmt.num(db.productos.length - sin), t: 'Productos con código', c: 'verde' }, { v: fmt.num(sin), t: 'Sin código', c: sin ? 'ambar' : 'gris' }, { v: fmt.num((db.codigos || []).length), t: 'Códigos en total' }]} />
@@ -473,8 +469,7 @@ export function InvMovimientos({ db, calc, recargar }) {
     { k: 'motivo', t: 'Motivo', f: (v, a) => v || a.lote || '' },
     { k: 'x', t: '', sort: false, f: (v, a) => html`<button class="btn mini sec" onClick=${(e) => { e.stopPropagation(); deshacer(a); }}>Deshacer</button>` },
   ];
-  return html`<${Cab} titulo="Movimientos de inventario" sub="Ajustes a la existencia: conteos, mermas, muestras y correcciones."
-    ayuda="Las compras recibidas y las ventas ya mueven la existencia en sus propias pantallas. Aquí se anota todo lo demás: botellas rotas, muestras o degustaciones, y las diferencias de un conteo físico.">
+  return html`<${Cab} titulo="Movimientos de inventario" ayuda="Ajustes a la existencia: conteos, mermas, muestras y correcciones. Las compras recibidas y las ventas ya mueven la existencia en sus propias pantallas. Aquí se anota todo lo demás: botellas rotas, muestras o degustaciones, y las diferencias de un conteo físico.">
     <button class="btn" onClick=${() => setNuevo({ tipo: 'merma', sku: null, cantidad: 1, motivo: '' })}>+ Registrar movimiento</button>
   <//>
   <div class="filtros-linea"><${Filtro} valor=${filtro} onCambio=${setFiltro} opciones=${[{ v: 'todos', t: 'Todos' }, ...Object.entries(TIPOS).map(([v, t]) => ({ v, t }))]} /></div>
@@ -507,7 +502,7 @@ function NuevoMovimiento({ db, calc, inicial, onCerrar, onListo }) {
       <${CampoUbicacion} db=${db} value=${ub} onChange=${setUb} t="En qué ubicación" />
       ${f.tipo === 'correccion' ? html`<${Campo} t="Dirección"><select value=${f.dir || 'menos'} onChange=${(ev) => set('dir')(ev.target.value)}>
         <option value="menos" selected=${(f.dir || 'menos') === 'menos'}>Restar botellas</option><option value="mas" selected=${f.dir === 'mas'}>Sumar botellas</option></select><//>` : null}
-      <${Campo} t="Botellas" ayuda=${e !== null && e !== undefined ? `Existencia actual: ${fmt.cant(e)}` : ''}><${NumInput} value=${f.cantidad} onInput=${set('cantidad')} /><//>
+      <${Campo} t="Botellas" nota=${e !== null && e !== undefined ? `Existencia actual: ${fmt.cant(e)}` : ''}><${NumInput} value=${f.cantidad} onInput=${set('cantidad')} /><//>
       <${Campo} t="Motivo (opcional)" cls="span2"><input value=${f.motivo} onInput=${(ev) => set('motivo')(ev.target.value)} placeholder="Ej. se cayó en el montacargas" /><//>
     </div>
     <div class="barra-accion"><button class="btn" disabled=${guardando} onClick=${guardar}>Guardar</button><button class="btn sec" onClick=${onCerrar}>Cancelar</button></div>

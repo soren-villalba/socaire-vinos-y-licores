@@ -73,7 +73,7 @@ function Reabrir({ api, semana, recargar, onCerrar }) {
 export function Semana({ db, api, semana: s, elegir, recargar, ir }) {
   const [ver, setVer] = useState(null), [modal, setModal] = useState(null), [f, setF] = useState('todos'), [calc, setCalc] = useCalc();
   const ev = useMemo(() => (s ? evaluarSemana(db, s) : null), [db, s]);
-  if (!s) return html`<${Cab} titulo="Semana" sub="Una semana va de lunes a domingo." /><div class="tarjeta"><p>Todavía no hay semanas. ${db.insumos.length ? 'Abre la primera: el operador contará lo que hay al empezar.' : html`Primero da de alta tus <a href="#/insumos">insumos</a>, o <a href="#/config">importa el Excel de cocina</a>.`}</p>
+  if (!s) return html`<${Cab} titulo="Semana" ayuda="Una semana va de lunes a domingo." /><div class="tarjeta"><p>Todavía no hay semanas. ${db.insumos.length ? 'Abre la primera: el operador contará lo que hay al empezar.' : html`Primero da de alta tus <a href="#/insumos">insumos</a>, o <a href="#/config">importa el Excel de cocina</a>.`}</p>
     ${db.insumos.length ? html`<${AbrirSemana} ...${{ db, api, recargar, elegir }} />` : null}</div>`;
   const t = totales(ev.filas), abierta = s.estado === 'abierta', contados = ev.filas.filter((x) => x.final !== null).length;
   const es = (x, v) => (v === 'pend' ? !['OK', 'FALTANTE', 'SOBRANTE', 'SIN CONTROL'].includes(x.estado) : x.estado === v);
@@ -84,7 +84,7 @@ export function Semana({ db, api, semana: s, elegir, recargar, ir }) {
   const col = (k, tt, c) => ({ k, t: tt, cls: 'der ' + (c || ''), f: (v) => cant(v) });
   const fila = ver && ev.filas.find((x) => x.insumo_id === ver);
   const paso = (n, t1, listo, txt, r) => html`<button class=${'paso' + (listo ? '' : ' alerta')} onClick=${() => ir(r)}><span class="n">${n}</span><span class="t">${t1}</span><span class="c">${txt}</span><span class="ir">›</span></button>`;
-  return html`<${Cab} titulo="Semana" sub="Lo que debería quedar según las ventas contra lo que se contó." ayuda="Debería quedar = inicial + entradas − merma − lo vendido según las recetas. La diferencia se compara con lo que hubo en la semana (inicial + entradas); si pasa de la tolerancia del insumo es faltante o sobrante.">
+  return html`<${Cab} titulo="Semana" ayuda="Lo que debería quedar según las ventas contra lo que se contó. Debería quedar = inicial + entradas − merma − lo vendido según las recetas. La diferencia se compara con lo que hubo en la semana (inicial + entradas); si pasa de la tolerancia del insumo es faltante o sobrante.">
       <${SelSemana} semanas=${db.semanas} valor=${s.id} onCambio=${elegir} /><${AbrirSemana} ...${{ db, api, recargar, elegir }} /><//>
     <div class="ficha-badges"><${EstadoSemana} s=${s} />${s.origen === 'excel' ? html`<span class="badge gris">Importada del Excel</span>` : null}
       ${s.entregado_por ? html`<small class="tenue">Conteo de ${s.entregado_por}</small>` : null}</div>
@@ -127,7 +127,7 @@ export function Ventas({ db, api, semana, elegir, recargar, abrirReceta }) {
   const sinInv = () => intentar(async () => { await api.guardarRecetas(db.cocina.id, s.lunes, [...sel].map((platillo_id) => ({ platillo_id, items: [] }))); setSel(new Set()); await recargar(); }, 'Marcados: no llevan insumos de inventario');
   const alternar = (id) => { const n = new Set(sel); if (!n.delete(id)) n.add(id); setSel(n); };
   const deSel = visibles.filter((x) => x.e === 'pend');
-  return html`<${Cab} titulo="Ventas de Wansoft" sub="Los platillos vendidos en la semana. Con sus recetas se calcula cuánto debería quedar." ayuda="El mismo platillo vendido por varios canales (CO., DE., TG., RP., UE.) se suma solo. Los modificadores con receta también descuentan. Los operadores no ven esta pantalla ni estos datos.">
+  return html`<${Cab} titulo="Ventas de Wansoft" ayuda="Los platillos vendidos en la semana. Con sus recetas se calcula cuánto debería quedar. El mismo platillo vendido por varios canales (CO., DE., TG., RP., UE.) se suma solo. Los modificadores con receta también descuentan. Los operadores no ven esta pantalla ni estos datos.">
       <${SelSemana} semanas=${lista} valor=${s.id} onCambio=${(x) => { elegir(x); setRep(null); setSel(new Set()); }} />${filas.length && !cargar ? html`<button class="btn sec" onClick=${() => setCargar(true)}>Volver a cargar</button>` : null}<//>
     ${rep ? html`<div class="tarjeta"><h3>${rep.items.length} platillos leídos</h3>
       ${otra ? html`<div class="aviso rojo">El reporte es del ${rep.desde} al ${rep.hasta}, no de esta semana (${nombreSemana(s.lunes)}).</div>` : null}

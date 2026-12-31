@@ -25,7 +25,7 @@ export function Cotizaciones({ db, calc, recargar, accion, limpiarAccion, hacer 
   }, [accion]);
   if (abierta) return html`<${EditorCotizacion} hacer=${hacer} cot=${abierta} db=${db} calc=${calc} recargar=${recargar} onCerrar=${() => setAbierta(null)} onDuplicar=${(c) => setAbierta(c)} />`;
   return html`<div>
-    <${Cab} titulo="Cotizaciones" sub="Toca una para editarla, imprimirla, duplicarla o convertirla en venta.">
+    <${Cab} titulo="Cotizaciones" ayuda="Toca una para editarla, imprimirla, duplicarla o convertirla en venta.">
       <button class="btn" onClick=${nueva}>+ Nueva cotización</button>
     <//>
     <input class="buscar" value=${buscar} placeholder="Buscar folio o cliente" onInput=${(e) => setBuscar(e.target.value)} />

@@ -90,8 +90,7 @@ function PesoCorte_({ db, recargar, ir }) {
     setGuardando(false);
   };
 
-  const cab = html`<${Cab} titulo="Pesar con reporte" sub="Sube las ventas de Wansoft y pesa las botellas de corrido."
-    ayuda="El reporte debe cubrir desde el pesaje anterior hasta ahora y ser solo de esta barra. Cada venta descuenta los ml de su receta. Si hay varias botellas del mismo producto, hay que pesarlas todas: Wansoft no dice de cuál salió cada shot, así que se reparten según lo que bajó cada una." />`;
+  const cab = html`<${Cab} titulo="Pesar con reporte" ayuda="Sube las ventas de Wansoft y pesa las botellas de corrido. El reporte debe cubrir desde el pesaje anterior hasta ahora y ser solo de esta barra. Cada venta descuenta los ml de su receta. Si hay varias botellas del mismo producto, hay que pesarlas todas: Wansoft no dice de cuál salió cada shot, así que se reparten según lo que bajó cada una." />`;
   if (!db.botellas_peso.some((b) => b.estado === 'En barra')) return html`<div>${cab}<div class="vacio">No hay botellas en barra. <button class="enlace" onClick=${() => ir('peso-alta')}>Da de alta una botella</button>.</div></div>`;
 
   return html`<div>${cab}

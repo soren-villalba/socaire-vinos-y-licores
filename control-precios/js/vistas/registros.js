@@ -1,5 +1,5 @@
 // Registros que se capturan: Ventas, Compras, Catálogo, Lista de precios.
-import { html, useState, useMemo, useEffect, fmt, Badge, Tabla, Chips, Cab, Campo, NumInput, SelProducto, Modal, Filtro, intentar, signo, toast, confirmar, Ayuda, Glosario } from '../ui.js';
+import { html, useState, useMemo, useEffect, fmt, Badge, Tabla, Chips, Cab, Campo, Info, NumInput, SelProducto, Modal, Filtro, intentar, signo, toast, confirmar, Ayuda, Glosario } from '../ui.js';
 import { hoyISO, iepsPct } from '../calc.js';
 import { sb, insertar, actualizar, borrar } from '../datos.js';
 import { buscarCodigo } from './inventario.js';
@@ -40,7 +40,7 @@ export function Ventas({ db, calc, recargar, accion, limpiarAccion }) {
     { k: 'margenVenta', t: 'Margen s/venta', f: tasa },
   ];
   return html`<div>
-    <${Cab} titulo="Ventas" sub="Una fila por producto vendido." ayuda="El precio va en la misma base que el precio calculado (con IVA si así está en Configuración de precios). Merma, rotura o regalo: precio 0. Toca una fila para corregirla o borrarla.">
+    <${Cab} titulo="Ventas" ayuda="Una fila por producto vendido. El precio va en la misma base que el precio calculado (con IVA si así está en Configuración de precios). Merma, rotura o regalo: precio 0. Toca una fila para corregirla o borrarla.">
       <button class="btn" onClick=${() => setNueva(ventaVacia())}>+ Registrar venta</button>
     <//>
     <div class="filtros-linea">
@@ -215,14 +215,14 @@ export function Compras({ db, calc, recargar }) {
     { k: 'estatus', t: 'Estatus', f: (v, c) => html`<span class="estatus-cel"><${Badge} v=${v} />${v === 'Por surtir' ? html`<button class="btn mini sec" onClick=${(e) => { e.stopPropagation(); recibir([c.id], 'esta compra'); }}>Recibir</button>` : null}</span>` },
   ];
   return html`<div>
-    <${Cab} titulo="Compras" sub="Pedidos y compras; marca Recibido lo que llegue." ayuda="Los pedidos generados en Decisiones del día entran como Por surtir. El costo aplica el IVA/IEPS de Configuración de precios. Tu inventario inicial se carga como una compra. El costo de lo vendido (PEPS) consume primero las compras más antiguas.">
+    <${Cab} titulo="Compras" ayuda="Pedidos y compras; marca Recibido lo que llegue. Los pedidos generados en Decisiones del día entran como Por surtir. El costo aplica el IVA/IEPS de Configuración de precios. Tu inventario inicial se carga como una compra. El costo de lo vendido (PEPS) consume primero las compras más antiguas.">
       <button class="btn sec" onClick=${() => setPegando(true)}>Pegar pedido</button>
       <button class="btn" onClick=${() => setEdit({ fecha: hoyISO(), sku: null, cantidad: 1, precio_lista: null, proveedor_factura: '', estatus: 'Recibido' })}>+ Registrar compra</button>
     <//>
     ${porSurtir.length ? html`<div class="aviso ambar">
       ${porSurtir.length} renglón(es) Por surtir: no cuentan en existencia ni en el costo PEPS hasta marcarlos Recibido.
       <div class="folios">${folios.map((fo) => html`<button class="btn mini" onClick=${() => recibir(porSurtir.filter((c) => (c.proveedor_factura || '(sin folio)') === fo).map((c) => c.id), `todo el folio ${fo}`)}>Recibir todo ${fo}</button>`)}</div>
-    </div>` : html`<p class="nota">No tienes pedidos por recibir. Cuando generes un pedido en Decisiones del día aparecerá aquí con un botón "Recibir todo" para sumarlo a tu existencia.</p>`}
+    </div>` : html`<p class="nota">No tienes pedidos por recibir.<${Info}>Cuando generes un pedido en Decisiones del día aparecerá aquí con un botón "Recibir todo" para sumarlo a tu existencia.<//></p>`}
     <div class="filtros-linea">
       <${Filtro} valor=${f} onCambio=${setF} opciones=${[{ v: 'todas', t: 'Todas' }, { v: 'Recibido', t: 'Recibidas' }, { v: 'Por surtir', t: 'Por surtir' }]} />
       <input class="buscar" value=${buscar} placeholder="Buscar SKU, producto o folio" onInput=${(e) => setBuscar(e.target.value)} />
@@ -412,7 +412,7 @@ export function ListaPrecios({ db, calc, recargar }) {
     if (ok) { await recargar(['lista']); setEdit(null); }
   };
   return html`<div>
-    <${Cab} titulo="Lista de precios" sub=${`Tu lista de precios de venta (${db.lista_precios.length} productos).`} ayuda="Liga un renglón con su SKU del proveedor para compararlo contra el precio calculado de hoy." />
+    <${Cab} titulo="Lista de precios" sub=${`${db.lista_precios.length} productos.`} ayuda="Tu lista de precios de venta. Liga un renglón con su SKU del proveedor para compararlo contra el precio calculado de hoy." />
     <${Chips} items=${[{ t: 'Ligados', v: calc.listaPrecios.filter((r) => r.sku).length, onClick: () => setF('ligados') }, { t: 'Vender', v: cuenta('VENDER'), c: 'verde', onClick: () => setF('VENDER') }, { t: 'Ajustados', v: cuenta('AJUSTADO'), c: 'ambar', onClick: () => setF('AJUSTADO') }, { t: 'No cubren costo', v: cuenta('NEGADO'), c: 'rojo', onClick: () => setF('NEGADO') }]} />
     <div class="filtros-linea">
       <${Filtro} valor=${f} onCambio=${setF} opciones=${[{ v: 'todos', t: 'Todos' }, { v: 'ligados', t: 'Ligados' }, { v: 'VENDER', t: 'Vender' }, { v: 'AJUSTADO', t: 'Ajustados' }, { v: 'NEGADO', t: 'No cubren costo' }]} />

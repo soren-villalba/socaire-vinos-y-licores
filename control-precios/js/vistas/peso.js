@@ -1,6 +1,6 @@
 // Control de inventario por peso (botellas abiertas en barra): alta de la botella llena y cerrada, pesaje contra los shots
 // vendidos en Wansoft, y lista de botellas con su merma. La lógica está en js/peso.js; la base recalcula todo al guardar.
-import { html, useState, useMemo, useRef, fmt, Tabla, Chips, Cab, Campo, NumInput, Modal, SelProducto, Filtro, Badge, Ayuda, intentar, toast, confirmar } from '../ui.js';
+import { html, useState, useMemo, useRef, fmt, Tabla, Chips, Cab, Campo, Info, NumInput, Modal, SelProducto, Filtro, Badge, Ayuda, intentar, toast, confirmar } from '../ui.js';
 import { insertar, actualizar, borrar, rpc } from '../datos.js';
 import { hoyISO } from '../calc.js';
 import { calcAlta, calcPesaje, baseDe, taraReferencia, densidadDe, resumenBotellas, SHOT_ML, TOLERANCIA,
@@ -116,13 +116,12 @@ function PesoAlta_({ db, recargar, ir }) {
   };
 
   return html`<div>
-    <${Cab} titulo="Alta de botella" sub="Se pesa una sola vez, llena y cerrada, para saber cuánto pesa el vidrio."
-      ayuda="La página convierte los ml de la botella a gramos con la densidad de su categoría (por ejemplo, 750 ml de tequila ≈ 712 g). Lo que marca la báscula menos ese líquido es el vidrio (tara). La tara se guarda y en cada pesaje se descuenta sola. Nunca se acepta una botella abierta: su tara saldría mal y, por salubridad, no debe entrar a la barra. Si el producto no está en el Catálogo, se da de alta aquí mismo con nombre, categoría y ml; no cambia existencias." />
+    <${Cab} titulo="Alta de botella" ayuda="Se pesa una sola vez, llena y cerrada, para saber cuánto pesa el vidrio. La página convierte los ml de la botella a gramos con la densidad de su categoría (por ejemplo, 750 ml de tequila ≈ 712 g). Lo que marca la báscula menos ese líquido es el vidrio (tara). La tara se guarda y en cada pesaje se descuenta sola. Nunca se acepta una botella abierta: su tara saldría mal y, por salubridad, no debe entrar a la barra. Si el producto no está en el Catálogo, se da de alta aquí mismo con nombre, categoría y ml; no cambia existencias." />
     ${serie ? html`<div class="aviso">Llevas <b>${serie}</b> ${serie === 1 ? 'botella' : 'botellas'} en esta captura. ${p ? html`El producto se queda elegido para la siguiente botella igual. <button class="enlace" onClick=${otroProducto}>Otro producto</button>` : null}</div>` : null}
     <div class="rejilla-res">
       <div class="tarjeta"><h3>Botella</h3>
         ${nuevo ? html`
-          <p class="nota">Producto que no está en el Catálogo. Se da de alta con lo mínimo${db.sucursal ? '' : '; el precio se completa después en Catálogo'}.</p>
+          <p class="nota">Producto nuevo<${Info}>No está en el Catálogo. Se da de alta con lo mínimo${db.sucursal ? '' : '; el precio se completa después en Catálogo'}.<//></p>
           <${Campo} t="Nombre del producto" ayuda="Marca y variedad, por ejemplo Don Julio 70.">
             <input value=${nuevo.producto} autoFocus onInput=${(e) => setN('producto')(e.target.value)} /><//>
           <${Campo} t="Categoría"><select value=${nuevo.categoria} onChange=${(e) => setN('categoria')(e.target.value)}>
@@ -209,8 +208,7 @@ function PesoPesar_({ db, recargar, sub, ir }) {
   };
 
   return html`<div>
-    <${Cab} titulo="Pesar botella" sub="Compara lo que quedó en la botella contra los shots vendidos en Wansoft."
-      ayuda="Teórico = lo que había en el pesaje anterior (o la botella llena) menos los shots vendidos por el peso de cada shot. Real = lo que marca la báscula menos el vidrio. Si la diferencia pasa la tolerancia de Configuración, se marca Merma (falta líquido: shots servidos de más, cortesías o ventas sin registrar) o Sobrante (sobra líquido: shots cobrados que no se sirvieron o mal capturados en Wansoft)." />
+    <${Cab} titulo="Pesar botella" ayuda="Compara lo que quedó en la botella contra los shots vendidos en Wansoft. Teórico = lo que había en el pesaje anterior (o la botella llena) menos los shots vendidos por el peso de cada shot. Real = lo que marca la báscula menos el vidrio. Si la diferencia pasa la tolerancia de Configuración, se marca Merma (falta líquido: shots servidos de más, cortesías o ventas sin registrar) o Sobrante (sobra líquido: shots cobrados que no se sirvieron o mal capturados en Wansoft)." />
     ${!abiertas.length ? html`<div class="vacio">No hay botellas en barra. <button class="enlace" onClick=${() => ir('peso-alta')}>Da de alta una botella</button>.</div>` : html`
     <div class="rejilla-res">
       <div class="tarjeta"><h3>Botella</h3>
@@ -281,7 +279,7 @@ function PesoBotellas_({ db, recargar, ir }) {
   };
 
   return html`<div>
-    <${Cab} titulo="Botellas en barra" sub="Lo que queda en cada botella abierta y su merma contra Wansoft.">
+    <${Cab} titulo="Botellas en barra" ayuda="Lo que queda en cada botella abierta y su merma contra Wansoft.">
       <button class="btn" onClick=${() => ir('peso-pesar')}>Pesar botella</button><//>
     <${Chips} items=${[
       { v: enBarra.length, t: 'en barra', onClick: () => setVer('En barra') },

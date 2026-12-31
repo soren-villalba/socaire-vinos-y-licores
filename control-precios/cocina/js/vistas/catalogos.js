@@ -58,7 +58,7 @@ export function Recetas({ db, abrirReceta }) {
       return { ...p, e: !r ? 'pend' : r.items.length ? 'receta' : 'no', lleva: r ? c.partes.map((x) => `${x.insumo?.nombre} ${fmt.num(x.cantidad, x.cantidad % 1 ? 2 : 0)} ${x.unidad}`).join(', ') : '', costo: completo ? c.costo : null, pct: completo && p.precio_venta > 0 ? c.costo / p.precio_venta : null, prox: (xs || []).some((x) => x.desde > lunes) }; });
   }, [db]);
   const n = (e) => filas.filter((x) => x.e === e).length, vis = filas.filter((x) => x.e === f && coincide(q, x.nombre, x.lleva));
-  return html`<${Cab} titulo="Recetas" sub="Cuánto lleva cada platillo y cuánto cuesta con los precios de hoy." ayuda="Cada cambio de receta empieza en la semana que elijas y las anteriores conservan la receta que tenían. Una semana cerrada nunca cambia.">
+  return html`<${Cab} titulo="Recetas" ayuda="Cuánto lleva cada platillo y cuánto cuesta con los precios de hoy. Cada cambio de receta empieza en la semana que elijas y las anteriores conservan la receta que tenían. Una semana cerrada nunca cambia.">
       <button class="btn" onClick=${() => abrirReceta(0)}>Platillo nuevo</button><//>
     <div class="filtros-linea"><label class="campo buscar"><span>Buscar</span><input type="search" value=${q} onInput=${(e) => setQ(e.target.value)} placeholder="Platillo o insumo" /></label></div>
     <${Filtro} valor=${f} onCambio=${setF} opciones=${[{ v: 'receta', t: `Con receta (${n('receta')})` }, { v: 'pend', t: `Por decidir (${n('pend')})` }, { v: 'no', t: `Sin inventario (${n('no')})` }]} />
@@ -106,7 +106,7 @@ export function Insumos({ db, api, recargar }) {
   const sin = filas.filter((i) => i.activo && i.costo === null).length;
   const vis = filas.filter((i) => coincide(q, i.nombre, i.grupo) && (f === 'uso' ? i.activo : f === 'sin' ? i.activo && i.costo === null : !i.activo));
   const nuevo = { nombre: '', grupo: '', unidad: 'KG', controlar: true, factor: 1, tolerancia: 0.03, activo: true, orden: Math.max(0, ...db.insumos.map((i) => i.orden)) + 1 };
-  return html`<${Cab} titulo="Insumos y precios" sub="Lo que se cuenta cada semana. El precio sirve para costear recetas, merma y faltantes."><button class="btn" onClick=${() => setEd(nuevo)}>Insumo nuevo</button><//>
+  return html`<${Cab} titulo="Insumos y precios" ayuda="Lo que se cuenta cada semana. El precio sirve para costear recetas, merma y faltantes."><button class="btn" onClick=${() => setEd(nuevo)}>Insumo nuevo</button><//>
     <div class="filtros-linea"><label class="campo buscar"><span>Buscar</span><input type="search" value=${q} onInput=${(e) => setQ(e.target.value)} /></label></div>
     <${Filtro} valor=${f} onCambio=${setF} opciones=${[{ v: 'uso', t: 'En uso' }, { v: 'sin', t: `Sin precio (${sin})` }, { v: 'fuera', t: 'Fuera de uso' }]} />
     <${Tabla} filas=${vis} clave=${(i) => i.id} onFila=${setEd} vacio="Ningún insumo aquí." cols=${[{ k: 'nombre', t: 'Insumo', principal: true }, { k: 'grupo', t: 'Grupo' }, { k: 'unidad', t: 'Se cuenta en', f: (v) => uni(v) },

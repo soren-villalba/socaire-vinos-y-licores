@@ -1,5 +1,5 @@
 // Ubicaciones (sucursales) y traspasos entre ellas. Con una sola ubicación, la app no muestra nada de esto.
-import { html, useState, useMemo, useRef, fmt, Tabla, Chips, Cab, Campo, NumInput, SelProducto, Modal, Filtro, intentar, toast, confirmar } from '../ui.js';
+import { html, useState, useMemo, useRef, fmt, Tabla, Chips, Cab, Campo, Info, NumInput, SelProducto, Modal, Filtro, intentar, toast, confirmar } from '../ui.js';
 import { rpc, insertar, actualizar } from '../datos.js';
 import { hoyISO } from '../calc.js';
 import { hayVariasUbicaciones, ubicacionPrincipal, existenciaEn, valorTraspaso, cargaTraspaso, faltaEnOrigen, resumenTraspasos, ubDeBotella, cuentaRecepcion } from '../ubicaciones.js';
@@ -39,8 +39,7 @@ export function PanelUbicaciones({ db, calc, recargar }) {
     if (!activa && conStock(u.id)) return toast(`${u.nombre} todavía tiene botellas. Traspásalas a otra ubicación antes de desactivarla.`, 'error');
     if (await intentar(() => actualizar('cp_ubicaciones', { id: u.id }, { activa }).then(() => true), activa ? 'Ubicación activada' : 'Ubicación desactivada')) await recargar(['traspasos']);
   };
-  return html`<div class="tarjeta"><h3>Ubicaciones (sucursales y almacenes)</h3>
-    <p class="nota">La <b>principal</b> es donde cae todo lo que ya tenías registrado. Agrega una ubicación por cada sucursal o almacén; desde ese momento aparecen los traspasos y puedes ver la existencia de cada una. Con una sola ubicación, nada de esto se muestra.${db.clientes ? html` Lo que agregues aquí es del mismo cliente que la principal; las tiendas de otros clientes se dan de alta en <a href="#/clientes">Clientes</a>.` : ''}</p>
+  return html`<div class="tarjeta"><h3>Ubicaciones (sucursales y almacenes)<${Info}>La <b>principal</b> es donde cae todo lo que ya tenías registrado. Agrega una ubicación por cada sucursal o almacén; desde ese momento aparecen los traspasos y puedes ver la existencia de cada una. Con una sola ubicación, nada de esto se muestra.${db.clientes ? html` Lo que agregues aquí es del mismo cliente que la principal; las tiendas de otros clientes se dan de alta en <a href="#/clientes">Clientes</a>.` : ''}<//></h3>
     <table class="tabla ub-tabla"><thead><tr><th>Nombre</th><th>Botellas</th><th>Activa</th></tr></thead><tbody>
       ${ubs.map((u) => html`<tr key=${u.id}>
         <td><input value=${u.nombre} aria-label=${'Nombre de ' + u.nombre} onChange=${(e) => renombrar(u, e.target.value)} />${u.principal ? html` <span class="badge verde">PRINCIPAL</span>` : null}</td>
@@ -68,8 +67,7 @@ export function InvTraspasos({ db, calc, recargar }) {
   const faltantes = todos.filter((t) => t.estatus === 'Recibido' && t.botellasFaltantes > 0);
   const extraviadas = (db.unidades || []).filter((u) => u.estado === 'extraviada').length;
 
-  if (!varias) return html`<${Cab} titulo="Traspasos" sub="Mueve botellas entre tus sucursales o almacenes, con su valor en dinero."
-      ayuda="Un traspaso saca botellas de una ubicación y las mete a otra. Mientras viajan quedan 'en tránsito'; al recibirlas, si llegó menos de lo enviado, la diferencia queda como faltante. La existencia total de la empresa no cambia, salvo por faltantes.">
+  if (!varias) return html`<${Cab} titulo="Traspasos" ayuda="Mueve botellas entre tus sucursales o almacenes, con su valor en dinero. Un traspaso saca botellas de una ubicación y las mete a otra. Mientras viajan quedan 'en tránsito'; al recibirlas, si llegó menos de lo enviado, la diferencia queda como faltante. La existencia total de la empresa no cambia, salvo por faltantes.">
     <//>
     <div class="aviso ambar">Aún tienes una sola ubicación, por eso no hay traspasos. <b>Agrega tu segunda sucursal o almacén</b> aquí abajo y esta pantalla se activa.</div>
     <${PanelUbicaciones} db=${db} calc=${calc} recargar=${recargar} />`;
@@ -84,8 +82,7 @@ export function InvTraspasos({ db, calc, recargar }) {
     { k: 'estatus', t: 'Estatus', f: (v) => html`<span class=${'badge ' + COLOR[v]}>${v.toUpperCase()}</span>` },
     { k: 'botellasFaltantes', t: 'Faltaron', f: (v) => (v > 0 ? html`<b class="neg">${fmt.cant(v)}</b>` : '') },
   ];
-  return html`<${Cab} titulo="Traspasos" sub="Botellas que se mueven entre tus ubicaciones, con su valor en dinero."
-      ayuda="Elige de dónde sale y a dónde llega, agrega los productos (a mano, con la pistola o pegando una lista) y registra el traspaso. Queda 'en tránsito' hasta que lo recibes en el destino. Las botellas con etiqueta Socaire que escaneas viajan con su código: al recibir, escaneas las que llegaron y las que no quedan 'extraviadas' con su historial. Si llega menos de lo enviado, la diferencia es un faltante: baja la existencia de la empresa y se ve en Movimientos con el folio. El costo de cada botella se congela al crear el traspaso.">
+  return html`<${Cab} titulo="Traspasos" ayuda="Botellas que se mueven entre tus ubicaciones, con su valor en dinero. Elige de dónde sale y a dónde llega, agrega los productos (a mano, con la pistola o pegando una lista) y registra el traspaso. Queda 'en tránsito' hasta que lo recibes en el destino. Las botellas con etiqueta Socaire que escaneas viajan con su código: al recibir, escaneas las que llegaron y las que no quedan 'extraviadas' con su historial. Si llega menos de lo enviado, la diferencia es un faltante: baja la existencia de la empresa y se ve en Movimientos con el folio. El costo de cada botella se congela al crear el traspaso.">
       <button class="btn" onClick=${() => setNuevo(true)}>+ Nuevo traspaso</button>
     <//>
     <${Chips} items=${[

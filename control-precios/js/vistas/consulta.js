@@ -1,5 +1,5 @@
 // Pantallas de consulta: Inicio, Tablero, Compras del día, Precios de venta.
-import { html, useState, fmt, Badge, Tabla, Chips, Cab, Filtro, signo, Icono } from '../ui.js';
+import { html, useState, fmt, Badge, Tabla, Chips, Cab, Filtro, Info, signo, Icono } from '../ui.js';
 import { hoyISO } from '../calc.js';
 import { reportePdf } from '../reportes.js';
 
@@ -32,8 +32,8 @@ export function Inicio({ db, calc, ir, hacer }) {
 
     <h3 class="sec-t">Pendientes</h3>
     ${pend.length ? html`<div class="pendientes">
-      ${pend.map((x) => html`<button class=${'pendiente ' + x.c} onClick=${() => ir(x.r)}>
-        <b>${x.v}</b><span><strong>${x.t}</strong><small>${x.d}</small></span><${Icono} n="derecha" /></button>`)}
+      ${pend.map((x) => html`<div class=${'pendiente ' + x.c} key=${x.t}>
+        <b>${x.v}</b><span><button type="button" onClick=${() => ir(x.r)}>${x.t}</button><${Info}>${x.d}<//></span><${Icono} n="derecha" /></div>`)}
     </div>` : html`<div class="vacio">Nada pendiente: no hay compras sugeridas, precios que no cubran el costo ni pedidos por recibir.</div>`}
 
     <div class="atajos-inicio">
@@ -123,7 +123,7 @@ export function ComprasDia({ calc, cfg, ir }) {
     archivo: `Compras_del_dia_${hoyISO()}.pdf`,
   });
   return html`<div>
-    <${Cab} titulo="Compras del día" sub="Qué comprar y cuánto." ayuda="Orden de prioridad: 1) precio bajo contra su tendencia y todavía vendible, 2) barato pero el precio de venta ya no cubre, 3) reposición bajo mínimo. Cantidad sugerida: con precio bajo se completa hasta el stock máximo; para reponer, hasta el máximo (o solo hasta el mínimo si está caro). Lo que ya está pedido (Por surtir) cuenta como en camino.">
+    <${Cab} titulo="Compras del día" ayuda="Qué comprar y cuánto. Orden de prioridad: 1) precio bajo contra su tendencia y todavía vendible, 2) barato pero el precio de venta ya no cubre, 3) reposición bajo mínimo. Cantidad sugerida: con precio bajo se completa hasta el stock máximo; para reponer, hasta el máximo (o solo hasta el mínimo si está caro). Lo que ya está pedido (Por surtir) cuenta como en camino.">
       <button class="btn sec" onClick=${() => ir('decisiones/comprar')}>← Decisiones</button>
       <button class="btn sec" onClick=${pdf}>PDF</button>
     <//>

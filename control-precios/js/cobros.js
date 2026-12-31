@@ -1,6 +1,6 @@
 // Aviso de pago del sistema. Un SUDO pone monto y fecha de corte en Barra → Clientes y los administradores de ese cliente lo ven al
 // entrar a Barra o a Cocina. Solo avisa: no bloquea nada. La base decide a quién le toca (migraciones/2026-12-31_aviso_de_pago.sql).
-import { html, useState, useEffect, Modal, Campo, NumInput, fmt, toast } from './ui.js';
+import { html, useState, useEffect, Modal, Campo, Info, NumInput, fmt, toast } from './ui.js';
 
 const larga = (iso) => new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' });
 const dias = (n) => (n === 1 ? '1 día' : `${n} días`);
@@ -33,8 +33,8 @@ export function FormaCobro({ c, ocupado, onPoner, onQuitar }) {
   // Al volver a avisar se propone el último monto; la fecha se elige siempre, para no repetir una pasada.
   const [monto, setMonto] = useState(c ? Number(c.monto) : null), [fecha, setFecha] = useState(activo ? c.fecha_corte : '');
   const enviar = (e) => { e.preventDefault(); if (!(monto > 0)) return toast('Escribe el monto a pagar.', 'error'); onPoner(monto, fecha); };
-  return html`<form class="cli-cobro" onSubmit=${enviar}><h3>Aviso de pago</h3>
-    <p class="tenue">${activo ? html`Sus administradores lo ven al entrar. <span class=${'badge ' + (c.dias < 0 ? 'rojo' : 'ambar')}>${plazo(c.dias)}</span>` : 'Al activarlo, sus administradores verán el monto y la fecha cada vez que entren, hasta que lo quites. No bloquea el sistema.'}</p>
+  return html`<form class="cli-cobro" onSubmit=${enviar}><h3>Aviso de pago<${Info}>Mientras esté activo, sus administradores ven el monto y la fecha cada vez que entran, hasta que lo quites. No bloquea el sistema.<//></h3>
+    ${activo ? html`<p><span class=${'badge ' + (c.dias < 0 ? 'rojo' : 'ambar')}>${plazo(c.dias)}</span></p>` : null}
     <div class="cli-nombre"><${Campo} t="Monto a pagar"><${NumInput} value=${monto} onInput=${setMonto} placeholder="$0.00" /><//><${Campo} t="Fecha de corte"><input type="date" value=${fecha} required onInput=${(e) => setFecha(e.target.value)} /><//></div>
     <div class="barra-accion"><button class="btn sec" disabled=${ocupado}>${activo ? 'Guardar cambios' : 'Activar aviso'}</button>${activo ? html`<button type="button" class="btn sec" disabled=${ocupado} onClick=${onQuitar}>Ya pagó, quitar aviso</button>` : null}</div></form>`;
 }
