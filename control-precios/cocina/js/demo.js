@@ -120,7 +120,7 @@ export function abrirDemo() {
         guardar: hacer((p) => { admin(); const rol = p.cocinas[0].rol; st.accesos = st.accesos.filter((x) => x.correo !== p.correo); if (rol) st.accesos.push({ cocina_id: st.cocina.id, correo: p.correo, rol, nombre: p.nombre }); return lista(); }) };
     })(),
     cambiarClave: async () => {},
-    enBarra: async () => false, avisoPago: async () => [], avisosAltas: async () => [],
+    enBarra: async () => ({ barra: false, clientes: false }), avisoPago: async () => [], avisosAltas: async () => [],
     importar: hacer((_c, p) => { admin(); const id = () => st.sig++;
       Object.assign(st, { insumos: [], semanas: [], movimientos: [], conteos: [], ventas: [], precios: [], platillos: [], recetas: [], cierres: [] }); st.cocina.cocido_existe = p.cocido_existe;
       const I = new Map(); for (const { costo, ...i } of p.insumos) { const n = { ...i, id: id(), activo: true }; I.set(i.nombre, n.id); st.insumos.push(n); if (costo !== null) st.precios.push({ insumo_id: n.id, desde: p.desde, costo }); }
