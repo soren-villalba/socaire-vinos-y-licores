@@ -125,8 +125,11 @@ Tablas: `cp_wansoft_items` y `cp_wansoft_recetas`.
 
 ## Respaldo
 
-Datos y respaldo → **Descargar respaldo (.xlsx)**. Se recomienda una vez por semana.
-El respaldo incluye los códigos de barras, ajustes de inventario, botellas con código y su historial, además de las ubicaciones y los traspasos (las ubicaciones van por nombre). Restaurar un respaldo **reemplaza todo** lo que hay en la base, salvo las botellas con código y su historial, que nunca se borran (solo se agregan las que falten). Un respaldo anterior al inventario no toca los códigos ni ajustes actuales.
+Datos y respaldo → **Descargar respaldo completo** (solo SUDO): todo Barra y Cocina en un archivo. Se recomienda una vez por semana.
+Solo se restaura en una instalación nueva: ver `instalador/GUIA.md`.
+
+Para precios e inventario de Barra: **Descargar respaldo (.xlsx)**.
+El Excel incluye los códigos de barras, ajustes de inventario, botellas con código y su historial, además de las ubicaciones y los traspasos (las ubicaciones van por nombre). Restaurar un respaldo **reemplaza todo** lo que hay en la base, salvo las botellas con código y su historial, que nunca se borran (solo se agregan las que falten). Un respaldo anterior al inventario no toca los códigos ni ajustes actuales.
 
 **Requiere internet**: las librerías se descargan al abrir; sin conexión la página avisa que no pudo abrir.
 

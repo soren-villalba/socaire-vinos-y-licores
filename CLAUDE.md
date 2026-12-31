@@ -7,6 +7,7 @@ Reemplaza el Excel `Control_Precios_Vinos_Licores_v9` (control de precios, compr
 - `control-precios/cocina/` — Inventario de cocina: otra página del mismo sitio (`/cocina/`), con su propio acceso y tablas `coc_`. Usa `js/ui.js`, `css/app.css` y `js/wansoft.js` de Barra.
 - `migraciones/` — SQL aplicado a la base real, en orden por fecha. Siempre aditivas.
 - `supabase/functions/usuarios/` — función que crea cuentas y contraseñas (ver Usuarios).
+- `instalador/` — instalación desde cero en un Supabase vacío: `instalar.sql` (generado con `node instalador/armar.mjs`; migración nueva = agregarla a `ORDEN` y volver a generarlo), `GUIA.md` y `estructura.sql` (solo lee; compara estructuras).
 - `guia-de-uso/` — guía para el equipo y guion de inventario/códigos.
 - `migracion-supabase/` — guía y scripts para pasar todo lo `cp_` a un proyecto de Supabase propio (`GUIA.md`, `migrar.ps1`/`migrar.sh`, inventario, conteos y huellas, limpieza).
 - `pruebas/` — guías de prueba, datos de prueba y `limpiar_datos_de_prueba.sql`.
@@ -79,12 +80,14 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 - Migración `migraciones/2026-12-31_sudo.sql`, tabla `cp_sudo`. SUDO incluye Control de precios y administrador en todas las cocinas, también las nuevas. Nadie puede quitarle el acceso, bajarlo ni cambiar su contraseña.
 - Hay un solo SUDO principal (Soren): solo él nombra o quita a otros y a él no lo quita nadie. Lo cuidan los disparadores `cp_proteger_sudo` en `cp_duenos`, `coc_accesos` y `cp_personas`; no saltarlos con funciones nuevas. Su correo no va en el repositorio.
 
+## Respaldo completo (2026-12-31)
+- Datos y respaldo → Respaldo completo: un JSON con todas las tablas `cp_` y `coc_` (las nuevas entran solas), solo para SUDO. Restaurar: solo el SUDO principal y solo en una instalación recién hecha; no quitar esa condición. El Excel sigue siendo solo de precios e inventario de Barra.
+- Plan Pro de Supabase: hasta el primer pago del cliente (Soren). Mientras, no hay respaldos automáticos. No crear proyectos ni nada con costo.
+- Por la API, Supabase rechaza `delete` sin `where`: dentro de funciones usar `where true`.
+
 ## Pendiente (por decisión del usuario: esperar)
-- Aplicar `migraciones/2026-12-31_sudo.sql` (la de clientes, que necesita, ya se aplicó el 2026-12-31).
-- Aplicar `migraciones/2026-12-29_usuarios.sql`, `2026-12-29_usuarios_barra_roles.sql` y `2026-12-29_usuarios_tres_permisos.sql` (después de las de Cocina) e instalar la función `usuarios` en Supabase. Sin eso, la pantalla Usuarios solo muestra un aviso.
-- Aplicar `migraciones/2026-12-29_cocina.sql` en la base real (sin ella, `/cocina/` solo funciona con `?demo`).
-- Aplicar `migraciones/2026-12-29_cocina_carga_rapida.sql`, después de la anterior (sin ella, Cocina funciona pero abre más lento).
-- Aplicar `migraciones/2026-12-28_items_y_recetas_wansoft.sql` en la base real (sin ella, Items, Recetas y Pesar con reporte muestran un aviso).
+- Aplicar `migraciones/2026-12-31_respaldo_completo.sql` (sin ella no aparece la tarjeta Respaldo completo). Las anteriores ya están en la base real, revisado con `instalador/estructura.sql` el 2026-12-31.
+- Confirmar que la función `usuarios` está instalada en Supabase (sin ella no se crean cuentas).
 - Limpiar datos de prueba (`pruebas/limpiar_datos_de_prueba.sql`, o importar el Excel v9 real en Datos y respaldo).
 - Publicar en Netlify (`control-precios/netlify.toml` ya listo; carpeta a publicar: `control-precios`).
 - Probar con pistola/impresora y sesión real los traspasos con botellas (guía: sección 7 de `pruebas/GUIA-pistola-e-impresora.md`).

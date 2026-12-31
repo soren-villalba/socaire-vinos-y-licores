@@ -1,5 +1,5 @@
 // Configuración (parámetros, IEPS, palabras clave, categorías con su densidad, control por peso, cotización) y Datos (importar / respaldo).
-import { html, useState, fmt, Cab, Campo, NumInput, intentar, toast, descargar, Modal } from '../ui.js';
+import { html, useState, useEffect, fmt, Cab, Campo, NumInput, intentar, toast, descargar, Modal, confirmar } from '../ui.js';
 import { sb, rpc, xlsx, cargar, traducir, leerTabla } from '../datos.js';
 import { tipoDeLibro, leerExcelV9, armarRespaldo, leerRespaldo } from '../respaldo.js';
 import { hoyISO } from '../calc.js';
@@ -155,6 +155,36 @@ export function Config({ db, calc, recargar }) {
   </div>`;
 }
 
+// ---------- Respaldo completo de Barra y Cocina (solo SUDO) ----------
+// Lo arma la base (migraciones/2026-12-31_respaldo_completo.sql). El archivo se guarda y se devuelve como texto, sin convertirlo,
+// para que ningún número cambie. Restaurar solo se ofrece en una instalación nueva; la base lo vuelve a revisar.
+function RespaldoCompleto() {
+  const [est, setEst] = useState(null), [ocupado, setOcupado] = useState(false), [hecho, setHecho] = useState(null);
+  useEffect(() => { rpc('cp_respaldo_estado').then(setEst, () => {}); }, []); // sin la migración, la tarjeta no aparece
+  if (!est || !est.sudo) return null;
+  const bajar = async () => {
+    setOcupado(true);
+    await intentar(async () => descargar(`Respaldo_completo_${hoyISO()}.json`, new Blob([await rpc('cp_respaldo_completo')], { type: 'application/json' })), 'Respaldo completo descargado');
+    setOcupado(false);
+  };
+  const subir = async (file) => {
+    if (!file || !(await confirmar(`Se cargará ${file.name} en este sistema, que está recién instalado.`, { titulo: 'Restaurar respaldo completo', ok: 'Restaurar' }))) return;
+    setOcupado(true);
+    const r = await intentar(async () => rpc('cp_restaurar_completo', { p: await file.text() }), 'Respaldo restaurado');
+    if (r) setHecho(r);
+    setOcupado(false);
+  };
+  return html`<div class="tarjeta"><h3>Respaldo completo de Barra y Cocina</h3>
+    ${hecho ? html`<div><p><b>Listo: entraron ${fmt.num(hecho.renglones)} renglones.</b></p>
+      ${hecho.sin_cuenta.length ? html`<p>Estas personas conservan sus tiendas, pero les falta cuenta y contraseña. Créalas en Usuarios: ${hecho.sin_cuenta.join(', ')}. Si alguna tenía Control de precios o SUDO, dáselo otra vez.</p>` : null}
+      <button class="btn" onClick=${() => location.reload()}>Abrir el sistema</button></div>`
+    : html`<p>Un archivo con todo: clientes, tiendas, permisos, botellas, pesajes, recetas y todo Cocina. No trae contraseñas. Contiene los datos de todos los clientes: guárdalo en un lugar privado.</p>
+      <button class="btn sec" disabled=${ocupado} onClick=${bajar}>${ocupado ? 'Un momento…' : 'Descargar respaldo completo'}</button>
+      ${est.restaurar ? html`<p class="nota">Este sistema está recién instalado, así que puedes cargarle un respaldo completo.</p>
+        <label class=${'subir chico' + (ocupado ? ' ocupado' : '')}><input type="file" accept=".json" disabled=${ocupado} onChange=${(e) => { const a = e.target.files[0]; e.target.value = ''; subir(a); }} /><span>Restaurar un respaldo completo…</span></label>` : null}`}
+  </div>`;
+}
+
 // ---------- Datos: importar, respaldo, restaurar ----------
 export function Datos({ db, recargar }) {
   const [previo, setPrevio] = useState(null); // {tipo, datos, avisos, archivo}
@@ -197,13 +227,14 @@ export function Datos({ db, recargar }) {
   };
   const n = (k) => (previo.datos[k] || []).length;
   return html`<div>
-    <${Cab} titulo="Datos" sub="Importar tu Excel, descargar un respaldo completo o restaurarlo." />
+    <${Cab} titulo="Datos" sub="Importar tu Excel y descargar respaldos." />
     <div class="rejilla-res">
-      <div class="tarjeta"><h3>Descargar respaldo</h3>
-        <p>Un Excel con todas las tablas: catálogo, historial, compras, ventas, lista de precios, cotizaciones, configuración, inventario y las botellas con código con su historial. Guárdalo en tu computadora o en la nube, por ejemplo cada semana.</p>
+      <div class="tarjeta"><h3>Respaldo en Excel</h3>
+        <p>Un Excel con la parte de precios e inventario de Barra: catálogo, historial, compras, ventas, lista de precios, cotizaciones, configuración, inventario y las botellas con código con su historial. Guárdalo en tu computadora o en la nube, por ejemplo cada semana.</p>
         <button class="btn" disabled=${trabajando} onClick=${respaldo}>Descargar respaldo (.xlsx)</button>
       </div>
-      <div class="tarjeta"><h3>Importar o restaurar</h3>
+      <${RespaldoCompleto} />
+      <div class="tarjeta"><h3>Importar o restaurar el Excel</h3>
         <p>Acepta el Excel <b>Control_Precios_Vinos_Licores (v9)</b> (.xlsx o .xlsm) o un <b>respaldo</b> descargado de aquí. <b>Reemplaza todos los datos actuales.</b></p>
         <label class="subir chico"><input type="file" accept=".xlsx,.xlsm" onChange=${(e) => { leer(e.target.files[0]); e.target.value = ''; }} /><span>Elegir archivo…</span></label>
       </div>
