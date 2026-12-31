@@ -10,6 +10,7 @@ import { buscarCodigo, CampoEscaneo, pitido } from './vistas/inventario.js';
 import { PesoBotellas, PesoPesar, PesoAlta } from './vistas/peso.js';
 import { PesoCorte } from './vistas/peso-corte.js';
 import { WansoftItems, Recetas } from './vistas/wansoft.js';
+import { AvisoPago } from './cobros.js';
 import { Usuarios, apiUsuarios, MiClave, cambiarClavePropia } from './usuarios.js';
 
 // ---------- Captura del operador ----------
@@ -100,5 +101,6 @@ export function Sucursal({ sesion, ubicaciones, cocina, ruta }) {
       <${R.V} ...${props} key=${r + ub} /></main>
     <nav class="barra-movil" style=${`grid-template-columns:repeat(${menu.length},1fr)`} aria-label="Accesos rápidos">${menu.map(([k, t, i, on]) => html`<a href=${'#/' + k} class=${on ? 'on' : ''}><${Icono} n=${i} t=${21} /><small>${{ 'peso-botellas': 'Peso' }[k] || t}</small></a>`)}</nav>
     ${clave ? html`<${MiClave} correo=${sesion.user.email} guardar=${(c) => cambiarClavePropia(sb, c)} onListo=${() => setClave(false)} onCerrar=${() => setClave(false)} />` : null}
+    <${AvisoPago} usuario=${sesion.user} leer=${() => rpc('cp_aviso_pago')} />
     <${Toasts} /><${Confirmaciones} /></div>`;
 }

@@ -6,6 +6,7 @@ import { Recetas, Insumos, EditorReceta } from './vistas/catalogos.js';
 import { Reporte } from './vistas/reporte.js';
 import { Config } from './vistas/config.js';
 import { MiClave } from '../../js/usuarios.js';
+import { AvisoPago } from '../../js/cobros.js';
 
 /** Cocinas del menú. Con varios clientes van agrupadas: dos clientes pueden tener una tienda con el mismo nombre. */
 const Opciones = ({ cocinas, cid }) => { const op = (c) => html`<option key=${c.id} value=${c.id} selected=${c.id === cid}>${c.nombre}</option>`, cl = [...new Set(cocinas.map((c) => c.cliente || ''))].sort((a, b) => a.localeCompare(b, 'es'));
@@ -107,6 +108,7 @@ function App({ api }) {
     <nav class="barra-movil" style=${`grid-template-columns:repeat(${MOVIL[rol].length + 1},1fr)`} aria-label="Accesos rápidos">${MOVIL[rol].map((k) => html`<a href=${'#/' + k} class=${k === r ? 'on' : ''}><${Icono} n=${RUTAS[k].i} t=${21} /><small>${RUTAS[k].c || RUTAS[k].t}</small></a>`)}
       <button class=${menu ? 'on' : ''} onClick=${() => setMenu(!menu)}><${Icono} n="menu" t=${21} /><small>Más</small></button></nav>
     ${clave ? html`<${MiClave} correo=${usuario.email} guardar=${api.cambiarClave} onListo=${() => setClave(false)} onCerrar=${() => setClave(false)} />` : null}
+    <${AvisoPago} usuario=${usuario} leer=${api.avisoPago} />
     <${Toasts} /><${Confirmaciones} /></div>`;
 }
 

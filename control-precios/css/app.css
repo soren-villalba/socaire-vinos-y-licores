@@ -600,3 +600,9 @@ td.folio, th.folio { white-space: nowrap; }
 .usr-sis > .check { margin-bottom: 10px; }
 .cap-celda { display: inline-flex; align-items: center; gap: 8px; }
 .cap-celda input { width: 110px; text-align: right; }
+.cli-cobro { border-top: 1px solid var(--linea); padding-top: 14px; margin-top: 14px; }
+.cli-cobro .cli-nombre { margin-bottom: 0; }
+.cli-cobro .cli-nombre .campo { flex: 1 1 160px; }
+.cobro { display: grid; justify-items: start; gap: 6px; padding: 0 0 14px; }
+.cobro + .cobro { border-top: 1px solid var(--linea); padding-top: 14px; }
+.cobro-monto { font-size: 30px; line-height: 1.1; }

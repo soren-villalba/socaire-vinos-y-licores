@@ -80,13 +80,17 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 - Migración `migraciones/2026-12-31_sudo.sql`, tabla `cp_sudo`. SUDO incluye Control de precios y administrador en todas las cocinas, también las nuevas. Nadie puede quitarle el acceso, bajarlo ni cambiar su contraseña.
 - Hay un solo SUDO principal (Soren): solo él nombra o quita a otros y a él no lo quita nadie. Lo cuidan los disparadores `cp_proteger_sudo` en `cp_duenos`, `coc_accesos` y `cp_personas`; no saltarlos con funciones nuevas. Su correo no va en el repositorio.
 
+## Aviso de pago (2026-12-31, pedido de Soren)
+- Migración `migraciones/2026-12-31_aviso_de_pago.sql`, tabla `cp_cobros` (un aviso por cliente), pantallas en `js/cobros.js`. A propósito no es automático: un SUDO pone monto y fecha de corte en Barra → Clientes y lo quita cuando pagan. Solo avisa, no bloquea el sistema.
+- Lo ven al entrar los administradores de las tiendas del cliente (Barra o Cocina); el operador, Control de precios y SUDO no. Lo decide la base en `cp_aviso_pago`.
+
 ## Respaldo completo (2026-12-31)
 - Datos y respaldo → Respaldo completo: un JSON con todas las tablas `cp_` y `coc_` (las nuevas entran solas), solo para SUDO. Restaurar: solo el SUDO principal y solo en una instalación recién hecha; no quitar esa condición. El Excel sigue siendo solo de precios e inventario de Barra.
 - Plan Pro de Supabase: hasta el primer pago del cliente (Soren). Mientras, no hay respaldos automáticos. No crear proyectos ni nada con costo.
 - Por la API, Supabase rechaza `delete` sin `where`: dentro de funciones usar `where true`.
 
 ## Pendiente (por decisión del usuario: esperar)
-- Aplicar `migraciones/2026-12-31_respaldo_completo.sql` (sin ella no aparece la tarjeta Respaldo completo). Las anteriores ya están en la base real, revisado con `instalador/estructura.sql` el 2026-12-31.
+- Aplicar `migraciones/2026-12-31_aviso_de_pago.sql` (sin ella no aparece Aviso de pago en Clientes). Las anteriores ya están en la base real.
 - Confirmar que la función `usuarios` está instalada en Supabase (sin ella no se crean cuentas).
 - Limpiar datos de prueba (`pruebas/limpiar_datos_de_prueba.sql`, o importar el Excel v9 real en Datos y respaldo).
 - Publicar en Netlify (`control-precios/netlify.toml` ya listo; carpeta a publicar: `control-precios`).
