@@ -90,7 +90,8 @@ export function Sucursal({ sesion, ubicaciones, cocina, ruta, onAcceso }) {
   // Sin la migración de roles, todos son administradores de sucursal, como antes.
   const operador = db.rol === 'operador', permitidas = operador ? ['pesar'] : [...PESO, ...(db.configura ? ['config'] : db.rol ? ['usuarios'] : [])]; // sin la migración de configuración, solo Usuarios
   const [base, ...resto] = (ruta === 'usuarios' && db.configura ? 'config/usuarios' : ruta).split('/'), r = permitidas.includes(base) ? base : permitidas[0], R = RUTAS[r], nombre = ubicaciones.find((u) => u.id === ub).nombre;
-  const props = { db, cfg: db.config, recargar, ub, ubicaciones, sub: resto.join('/'), ir: (x) => { location.hash = '#/' + x; }, onNueva: async (id) => { await onAcceso(); elegir(id); } };
+  const guardada = async () => { await onAcceso(); await recargar(); }; // el nombre de la barra también está en el menú
+  const props = { db, cfg: db.config, recargar, ub, ubicaciones, sub: resto.join('/'), ir: (x) => { location.hash = '#/' + x; } };
   const menu = operador ? [['pesar', 'Pesar', 'botella', true]]
     : [['peso-botellas', 'Control por peso', 'botella', R.peso], ...(db.configura ? [['config', 'Configuración', 'ajustes', r === 'config']] : db.rol ? [['usuarios', 'Usuarios', 'usuarios', r === 'usuarios']] : [])];
   const cuenta = html`<${MenuCuenta} correo=${sesion.user.email} onClave=${() => setClave(true)} onSalir=${salir} />`, cambio = cocina ? html`<${CambioApp} en="barra" />` : null;
@@ -101,7 +102,7 @@ export function Sucursal({ sesion, ubicaciones, cocina, ruta, onAcceso }) {
       <${TemaSwitch} />${cuenta}</aside>
     <main class="contenido" id="contenido" tabIndex="-1"><div class="suc-movil">${selector || html`<b>${nombre}</b>`}${cuenta}${cambio}</div>
       ${R.peso && !operador ? html`<${Pestanas} etiqueta="Control por peso" items=${PESO.map((k) => ({ href: '#/' + k, t: RUTAS[k].t, on: k === r }))} />` : null}
-      <${R.V} ...${props} key=${r + ub} /></main>
+      <${R.V} ...${props} ...${r === 'config' ? { recargar: guardada } : {}} key=${r + ub} /></main>
     <nav class="barra-movil" style=${`grid-template-columns:repeat(${menu.length},1fr)`} aria-label="Accesos rápidos">${menu.map(([k, t, i, on]) => html`<a href=${'#/' + k} class=${on ? 'on' : ''}><${Icono} n=${i} t=${21} /><small>${{ 'peso-botellas': 'Peso' }[k] || t}</small></a>`)}</nav>
     ${clave ? html`<${MiClave} correo=${sesion.user.email} guardar=${(c) => cambiarClavePropia(sb, c)} onListo=${() => setClave(false)} onCerrar=${() => setClave(false)} />` : null}
     <${AvisoPago} usuario=${sesion.user} leer=${() => rpc('cp_aviso_pago')} />

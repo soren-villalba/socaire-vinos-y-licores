@@ -10,7 +10,7 @@ const ORDEN = [
   '2026-11-17_traspasos_ubicaciones_1_tablas', '2026-11-17_traspasos_ubicaciones_2_salida_y_restaurar', '2026-11-17_traspasos_3_botellas_y_deshacer_baja',
   '2026-11-22_control_por_peso', '2026-12-28_items_y_recetas_wansoft', '2026-12-29_cocina', '2026-12-29_cocina_carga_rapida',
   '2026-12-29_usuarios', '2026-12-29_usuarios_barra_roles', '2026-12-29_usuarios_tres_permisos', '2026-12-31_clientes', '2026-12-31_sudo',
-  '2026-12-31_respaldo_completo', '2026-12-31_aviso_de_pago', '2026-12-31_configuracion_de_barra',
+  '2026-12-31_respaldo_completo', '2026-12-31_aviso_de_pago', '2026-12-31_configuracion_de_barra', '2026-12-31_altas_solo_control_de_precios',
 ].map((n) => n + '.sql');
 const hay = readdirSync(mig).filter((f) => f.endsWith('.sql'));
 const sobran = hay.filter((f) => !ORDEN.includes(f)), faltan = ORDEN.filter((f) => !hay.includes(f));
