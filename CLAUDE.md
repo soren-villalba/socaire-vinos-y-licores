@@ -75,8 +75,12 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 - Los nombres de tienda en Barra son únicos en todo el sistema (el respaldo las busca por nombre); en Cocina, por cliente.
 - `cp_cliente` en localStorage = cliente elegido en Items y Recetas. El reporte de Wansoft abierto es de un cliente y se cierra al cambiar a otro.
 
+## SUDO (2026-12-31, nombre y regla de Soren)
+- Migración `migraciones/2026-12-31_sudo.sql`, tabla `cp_sudo`. SUDO incluye Control de precios y administrador en todas las cocinas, también las nuevas. Nadie puede quitarle el acceso, bajarlo ni cambiar su contraseña.
+- Hay un solo SUDO principal (Soren): solo él nombra o quita a otros y a él no lo quita nadie. Lo cuidan los disparadores `cp_proteger_sudo` en `cp_duenos`, `coc_accesos` y `cp_personas`; no saltarlos con funciones nuevas. Su correo no va en el repositorio.
+
 ## Pendiente (por decisión del usuario: esperar)
-- Aplicar `migraciones/2026-12-31_clientes.sql`, después de `2026-12-29_usuarios_tres_permisos.sql` (incluye la carga rápida de Cocina). Sin ella todo sigue como antes y la pantalla Clientes solo muestra un aviso.
+- Aplicar `migraciones/2026-12-31_sudo.sql` (la de clientes, que necesita, ya se aplicó el 2026-12-31).
 - Aplicar `migraciones/2026-12-29_usuarios.sql`, `2026-12-29_usuarios_barra_roles.sql` y `2026-12-29_usuarios_tres_permisos.sql` (después de las de Cocina) e instalar la función `usuarios` en Supabase. Sin eso, la pantalla Usuarios solo muestra un aviso.
 - Aplicar `migraciones/2026-12-29_cocina.sql` en la base real (sin ella, `/cocina/` solo funciona con `?demo`).
 - Aplicar `migraciones/2026-12-29_cocina_carga_rapida.sql`, después de la anterior (sin ella, Cocina funciona pero abre más lento).
