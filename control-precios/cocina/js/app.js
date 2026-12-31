@@ -1,5 +1,5 @@
 // Inventario de cocina: sesión, menú según el tipo de usuario y navegación. Comparte estilos y piezas de interfaz con Barra (../../js/ui.js).
-import { html, render, useState, useEffect, useCallback, useRef, Toasts, Icono, Confirmaciones, TemaSwitch, BotonPanel, toast } from '../../js/ui.js';
+import { html, render, useState, useEffect, useCallback, useRef, Toasts, Icono, Confirmaciones, TemaSwitch, BotonPanel, CambioApp, MenuCuenta, toast } from '../../js/ui.js';
 import { Movimientos, Captura } from './vistas/captura.js';
 import { Semana, Ventas } from './vistas/semana.js';
 import { Recetas, Insumos, EditorReceta } from './vistas/catalogos.js';
@@ -54,7 +54,12 @@ function App({ api }) {
   }, []);
   const uid = usuario && usuario.id;
   useEffect(() => { setDb(null); setCocinas(null); setError(''); setSid(null); if (uid) abrir().catch((e) => setError(e.message)); }, [uid]);
-  useEffect(() => { setBarra(false); if (uid) api.enBarra().then(setBarra, () => {}); }, [uid]);
+  // Se recuerda la última respuesta en este equipo para que el menú no se recorra al llegar; la base manda.
+  useEffect(() => {
+    const leer = () => { try { return localStorage.getItem('cp_en_barra') === uid; } catch { return false; } };
+    setBarra(!!uid && !api.demo && leer());
+    if (uid) api.enBarra().then((v) => { setBarra(v); try { if (v) localStorage.setItem('cp_en_barra', uid); else localStorage.removeItem('cp_en_barra'); } catch { /* sin preferencia */ } }, () => {});
+  }, [uid]);
   const cocina = cocinas && cocinas.find((c) => c.id === cid);
   // Si la recarga falla, se queda lo que había en pantalla y se avisa.
   // Si hay varias recargas a la vez solo cuenta la última, y se repite si algo se guardó mientras llegaba: nunca se pinta un dato viejo.
@@ -87,10 +92,11 @@ function App({ api }) {
     <button class="saltar" onClick=${() => document.getElementById('contenido').focus()}>Saltar al contenido</button>
     <aside class=${'lateral' + (menu ? ' abierto' : '')} aria-label="Menú"><${BotonPanel} />
       <a class="marca" href=${'#/' + permitidas[0]}><${LogoCocina} ancho=${188} /><small>Inventario de cocina</small></a>
+      ${barra ? html`<${CambioApp} en="cocina" />` : null}
       ${cocinas.length > 1 ? html`<label class="campo sel-cocina"><span>Cocina</span><select value=${cid} onChange=${(e) => elegirCocina(Number(e.target.value))}><${Opciones} cocinas=${cocinas} cid=${cid} /></select></label>` : html`<div class="nom-cocina">${cocina.nombre}</div>`}
       <nav>${MENU[rol].map(([g, xs]) => html`<div class="grupo"><div class="grupo-t">${g}</div>${xs.map((k) => html`<a href=${'#/' + k} class=${k === r ? 'on' : ''} aria-current=${k === r ? 'page' : null}><${Icono} n=${RUTAS[k].i} />${RUTAS[k].t}</a>`)}</div>`)}</nav>
       <${TemaSwitch} />
-      <div class="usuario suc-usuario"><small>${usuario.email}</small>${api.demo ? null : html`${barra ? html`<a class="btn mini sec" href="../">Ir a Barra</a>` : null}<button class="btn mini sec" onClick=${() => setClave(true)}>Mi contraseña</button><button class="btn mini sec" onClick=${() => api.salir()}><${Icono} n="salir" t=${15} />Salir</button>`}</div>
+      ${api.demo ? null : html`<${MenuCuenta} correo=${usuario.email} onClave=${() => setClave(true)} onSalir=${() => api.salir()} />`}
     </aside>
     ${menu ? html`<div class="velo" onClick=${() => setMenu(false)}></div>` : null}
     <main class="contenido" id="contenido" tabIndex="-1">
