@@ -121,6 +121,8 @@ Cuando el menú cambie, sube otro reporte: solo se agregan los items nuevos.
 2. Escribe lo que marca la báscula en cada botella. Si hay varias del mismo producto, pésalas todas: los shots se reparten según lo que bajó cada una.
 3. *Guardar pesajes* guarda juntas las que dicen Listo. Si una falla, no se guarda ninguna.
 
+**Mermas** (Control por peso → **Mermas**): cuánto se perdió en un periodo, por barra y por producto, con PDF. Toca un producto para ver sus pesajes. El costo solo lo ve Control de precios.
+
 Tablas: `cp_wansoft_items` y `cp_wansoft_recetas`.
 
 ## Respaldo
@@ -165,5 +167,6 @@ Es un sitio estático, no necesita compilar:
 | `js/salida.js` | Arma la salida de Surtir (botellas con código y etiquetas nuevas) |
 | `js/pegado.js` | Interpreta una lista pegada (cantidad, precio, producto) y la empata con el catálogo |
 | `js/ubicaciones.js` | Existencia por ubicación, valor de un traspaso y armado de la carga |
+| `js/mermas.js` | Suma la merma de los pesajes por periodo, producto y barra |
 | `js/wansoft.js` | Lee el Excel de Wansoft, clasifica los items, aplica recetas y reparte los shots entre las botellas en barra |
 | `js/vistas/*.js` | Pantallas |
