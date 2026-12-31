@@ -21,6 +21,7 @@ export function apiUsuarios(sb) {
   return {
     lista: () => rpc('cp_usr_lista'),
     guardar: (p) => rpc('cp_usr_guardar', { p }),
+    sudo: (correo, v) => rpc('cp_sudo_poner', { p_correo: correo, p_sudo: v }),
     crear: (correo, clave, nombre) => cuenta({ accion: 'crear', correo, clave, nombre }),
     clave: (correo, clave) => cuenta({ accion: 'clave', correo, clave }),
   };
@@ -62,7 +63,19 @@ const ROL = { admin: 'Administrador', operador: 'Operador' };
 const Interruptor = ({ v, onCambio, t, chico }) => html`<button type="button" class=${'tema-switch usr-switch' + (chico ? ' chico' : '')} role="switch" aria-checked=${v} aria-label=${chico ? t : null} title=${chico ? t : null}
   onClick=${(e) => { e.stopPropagation(); onCambio(!v); }}>${chico ? null : html`<span>${t}</span>`}<span class="pista" aria-hidden="true"><span class="perilla"></span></span></button>`;
 
-function Editor({ d, x, api, onCerrar, onGuardado, onEntrega, onClave, onQuitar }) {
+/** SUDO: entra a todo y nadie se lo puede quitar (migraciones/2026-12-31_sudo.sql). Aquí solo se ve; su nombre lo cambia esa persona o el principal. */
+function FichaSudo({ d, x, api, onCerrar, onGuardado, onClave, onSudo }) {
+  const [nombre, setNombre] = useState(x.nombre || ''), puede = x.yo || d.principal;
+  const guardar = async (e) => { e.preventDefault(); await intentar(async () => onGuardado(await api.guardar({ correo: x.correo, nombre })), 'Cambios guardados'); };
+  return html`<${Modal} titulo=${x.nombre || x.correo} onCerrar=${onCerrar} ancho="560px"><form onSubmit=${guardar}>
+    <div class="rejilla2"><${Campo} t="Nombre"><input value=${nombre} required disabled=${!puede} onInput=${(e) => setNombre(e.target.value)} /><//><${Campo} t="Correo"><input type="email" value=${x.correo} disabled /><//></div>
+    <p>${x.yo ? 'Eres SUDO: entras' : 'Es SUDO: entra'} a todo Barra y a todas las cocinas, también a las que se agreguen después.</p>
+    <p class="nota">${d.principal ? (x.yo ? 'Nadie puede quitarte el acceso ni cambiar tu contraseña.' : 'Solo tú puedes quitarle SUDO o cambiar su contraseña.') : 'Solo el SUDO principal puede cambiar esto.'}</p>
+    <div class="barra-accion">${puede ? html`<button class="btn">Guardar</button>` : null}<button type="button" class="btn sec" onClick=${onCerrar}>${puede ? 'Cancelar' : 'Cerrar'}</button>
+      ${d.principal && !x.yo ? html`${x.otros ? null : html`<button type="button" class="btn sec" onClick=${onClave}>Contraseña nueva</button>`}<button type="button" class="btn peligro" onClick=${onSudo}>Quitar SUDO</button>` : null}</div></form><//>`;
+}
+
+function Editor({ d, x, api, onCerrar, onGuardado, onEntrega, onClave, onQuitar, onSudo }) {
   const nueva = !x;
   // En los dos sistemas: una fila por sucursal, con "No entra", Operador o Administrador.
   const filas = (lugares, tengo) => lugares.map((u) => ({ id: u.id, rol: (tengo.find((y) => y.id === u.id) || {}).rol || null }));
@@ -108,7 +121,7 @@ function Editor({ d, x, api, onCerrar, onGuardado, onEntrega, onClave, onQuitar 
     ${d.cocinas.length ? html`<fieldset class="usr-sis"><legend>Cocina</legend>${lugares('cocinas', d.cocinas, p.yo)}
       <p class="nota">El operador solo captura: no ve ventas, recetas, precios ni cuánto debería quedar.</p></fieldset>` : null}
     <div class="barra-accion"><button class="btn" disabled=${ocupado}>${ocupado ? 'Guardando…' : nueva ? 'Dar de alta' : 'Guardar'}</button><button type="button" class="btn sec" onClick=${onCerrar}>Cancelar</button>
-      ${x && !x.yo ? html`${x.cuenta && !x.otros ? html`<button type="button" class="btn sec" onClick=${onClave}>Contraseña nueva</button>` : null}<button type="button" class="btn peligro" onClick=${onQuitar}>Quitar acceso</button>` : null}</div>
+      ${x && !x.yo ? html`${x.cuenta && !x.otros ? html`<button type="button" class="btn sec" onClick=${onClave}>Contraseña nueva</button>` : null}${d.principal && x.cuenta ? html`<button type="button" class="btn sec" onClick=${onSudo}>Hacer SUDO</button>` : null}<button type="button" class="btn peligro" onClick=${onQuitar}>Quitar acceso</button>` : null}</div>
     ${x && x.otros ? html`<p class="nota">También entra a algo que tú no administras; por eso su contraseña solo la puede cambiar quien administre todo.</p>` : null}</form><//>`;
 }
 
@@ -130,22 +143,28 @@ export function Usuarios({ api, titulo = true }) {
   if (!d) return html`<div>${cab}<div class="vacio">Cargando…</div></div>`;
   const nom = (xs, id) => (xs.find((y) => y.id === id) || {}).nombre;
   const lista = (xs, ys) => ys.map((c) => (nom(xs, c.id) ? `${nom(xs, c.id)}: ${ROL[c.rol].toLowerCase()}` : null)).filter(Boolean).join(', ');
-  const enBarra = (x) => (x.general ? 'Control de precios, todas las sucursales' : lista(d.ubicaciones, x.barra)), activo = (x) => x.barra.some((c) => c.activo);
-  const enCocina = (x) => lista(d.cocinas, x.cocinas);
+  const enBarra = (x) => (x.sudo ? 'SUDO, entra a todo' : x.general ? 'Control de precios, todas las sucursales' : lista(d.ubicaciones, x.barra)), activo = (x) => x.barra.some((c) => c.activo);
+  const enCocina = (x) => (x.sudo ? 'SUDO, entra a todo' : lista(d.cocinas, x.cocinas));
   const hayBarra = d.general || d.ubicaciones.length > 0;
   const activar = (x, v) => intentar(async () => setD(await api.guardar({ correo: x.correo, barra: x.barra.map((c) => ({ ...c, activo: v })) })), v ? 'Ya puede entrar a Barra' : 'Ya no puede entrar a Barra');
   const clave = async (x) => {
     if (!(await confirmar(`${x.nombre || x.correo} ya no podrá usar su contraseña actual. Te doy una temporal para que se la pases.`, { titulo: 'Contraseña nueva', ok: 'Crear contraseña' }))) return;
     await intentar(async () => { const c = claveTemporal(); await api.clave(x.correo, c); setEditar(null); setEntrega({ correo: x.correo, clave: c }); });
   };
+  const sudo = async (x) => {
+    const n = x.nombre || x.correo, v = !x.sudo;
+    if (!(await confirmar(v ? `${n} entrará a todo: precios, clientes, usuarios y todas las tiendas de Barra y Cocina. Nadie más que tú podrá quitárselo.` : `${n} dejará de estar protegido. Conserva Control de precios y sus cocinas hasta que se los quites.`, { titulo: v ? 'Hacer SUDO' : 'Quitar SUDO', ok: v ? 'Hacer SUDO' : 'Quitar SUDO', peligro: !v }))) return;
+    await intentar(async () => { setD(await api.sudo(x.correo, v)); setEditar(null); }, v ? 'Ya es SUDO' : 'Ya no es SUDO');
+  };
   const quitar = async (x) => {
     if (!(await confirmar(`${x.nombre || x.correo} ya no podrá entrar a ${[(x.general || x.barra.length > 0) && 'Barra', x.cocinas.length > 0 && 'Cocina'].filter(Boolean).join(' ni a ')}. Lo que capturó se conserva.`, { titulo: 'Quitar acceso', ok: 'Quitar', peligro: true }))) return;
     await intentar(async () => { setD(await api.guardar({ correo: x.correo, nombre: x.nombre, ...(d.general ? { general: false } : {}), barra: x.barra.map((c) => ({ id: c.id, rol: null })), cocinas: x.cocinas.map((c) => ({ id: c.id, rol: null })) })); setEditar(null); }, 'Acceso quitado');
   };
+  const Ficha = editar && editar.sudo ? FichaSudo : Editor;
   const cols = [{ k: 'nombre', t: 'Persona', principal: true, v: (x) => x.nombre || x.correo, f: (v, x) => html`${v}${x.yo ? html` <small class="tenue">(tú)</small>` : null}` }, { k: 'correo', t: 'Correo' },
-    ...(hayBarra ? [{ k: 'barra', t: 'Barra', v: enBarra, f: (v, x) => (!x.general && x.barra.length && !x.yo ? html`<span class="usr-barra"><${Interruptor} chico v=${activo(x)} onCambio=${(n) => activar(x, n)} t=${`${activo(x) ? 'Desactivar' : 'Activar'} Barra para ${x.nombre || x.correo}`} /><span class=${activo(x) ? '' : 'tenue'}>${v}${activo(x) ? '' : ' (desactivado)'}</span></span>` : v) }] : []), ...(d.cocinas.length ? [{ k: 'cocinas', t: 'Cocina', v: enCocina }] : []),
+    ...(hayBarra ? [{ k: 'barra', t: 'Barra', v: enBarra, f: (v, x) => (!x.general && !x.sudo && x.barra.length && !x.yo ? html`<span class="usr-barra"><${Interruptor} chico v=${activo(x)} onCambio=${(n) => activar(x, n)} t=${`${activo(x) ? 'Desactivar' : 'Activar'} Barra para ${x.nombre || x.correo}`} /><span class=${activo(x) ? '' : 'tenue'}>${v}${activo(x) ? '' : ' (desactivado)'}</span></span>` : v) }] : []), ...(d.cocinas.length ? [{ k: 'cocinas', t: 'Cocina', v: enCocina }] : []),
     { k: 'cuenta', t: 'Cuenta', f: (v) => (v ? 'Lista' : html`<span class="badge ambar">Sin crear</span>`) }];
   return html`<div>${cab}<${Tabla} cols=${cols} filas=${d.personas} clave=${(x) => x.correo} onFila=${setEditar} />
-    ${editar ? html`<${Editor} key=${editar.correo || 'nueva'} d=${d} x=${editar.correo ? editar : null} api=${api} onCerrar=${() => setEditar(null)} onGuardado=${(n) => { setD(n); setEditar(null); }} onEntrega=${setEntrega} onClave=${() => clave(editar)} onQuitar=${() => quitar(editar)} />` : null}
+    ${editar ? html`<${Ficha} key=${editar.correo || 'nueva'} d=${d} x=${editar.correo ? editar : null} api=${api} onCerrar=${() => setEditar(null)} onGuardado=${(n) => { setD(n); setEditar(null); }} onEntrega=${setEntrega} onClave=${() => clave(editar)} onQuitar=${() => quitar(editar)} onSudo=${() => sudo(editar)} />` : null}
     ${entrega ? html`<${Entrega} x=${entrega} onCerrar=${() => setEntrega(null)} />` : null}</div>`;
 }
