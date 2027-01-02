@@ -44,7 +44,7 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 - Shot por defecto 44 ml (750 ml = 17 shots), editable por barra en Configuración y por botella. Tolerancia 5% del líquido lleno, editable en Configuración.
 - Teórico = real del pesaje anterior (o líquido lleno) − shots vendidos en Wansoft × gramos por shot. Real = báscula − tara. Fuera de tolerancia: Merma (falta) o Sobrante (sobra).
 - NUNCA aceptar el alta de una botella abierta (tara y salubridad): casilla de sello obligatoria, tara mínima 50 g y tara parecida a la de otras botellas del mismo SKU.
-- Pesajes append-only. No hay integración con Wansoft: los shots se teclean por pesaje o salen del Excel "Ventas por sucursal" en Pesar con reporte.
+- Pesajes append-only. No hay integración con Wansoft: los shots salen solo del Excel "Ventas por sucursal" en Pesar con reporte; nadie teclea shots, corte ni folio (pedido de Soren, 2027-01-02). Pesar botella (`js/vistas/pesar.js`, la misma tabla para operador, administrador y Control de precios) solo guarda el peso en `cp_capturas`; se vuelve pesaje al compararlo con el reporte. Migración `migraciones/2027-01-02_pesar_solo_peso.sql`: deja que Control de precios también capture.
 - Reporte, items y recetas de Wansoft: `js/wansoft.js` (pruebas `tests/wansoft.test.mjs`, con datos inventados), pantallas `js/vistas/wansoft.js` (Items de Wansoft, Recetas) y `js/vistas/peso-corte.js`, migración `migraciones/2026-12-28_items_y_recetas_wansoft.sql`. Solo bebidas con licor quedan por decidir; comida, refrescos, cerveza y botellas completas no se cuentan salvo que la persona lo cambie. No se guarda ninguna venta ni importe del reporte.
 - Con varias botellas del mismo SKU hay que pesarlas todas y los shots se reparten según lo que bajó cada una. No se guarda ningún pesaje mientras haya bebidas vendidas sin decidir o sin receta.
 - Mermas (`js/mermas.js`, `js/vistas/mermas.js`): por periodo, barra y producto, según la fecha del pesaje. Suma todo lo que faltó, también dentro de la tolerancia; el sobrante va aparte. Sin SQL propio: el administrador usa los pesajes de `cp_suc_cargar` (sus barras, sin dinero) y solo Control de precios ve el costo. El operador nunca lo ve.
@@ -67,7 +67,7 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 - Existencias, conteo y traspasos son de Control de precios: el cliente aún no debe usar esa parte. No regresarlos a la gente de sucursal sin que Soren lo pida.
 - Un usuario de Cocina entra a Barra SOLO si se le concede; con los dos permisos ve el cambio Barra | Cocina arriba del menú (`CambioApp` en `ui.js`), igual en las dos. Contraseña y Salir van en `MenuCuenta`, al pie del menú.
 - La gente de sucursal NUNCA tiene políticas sobre tablas `cp_`: lee con `cp_suc_cargar` y guarda con las demás `cp_suc_*`, que no regresan costos, precios, clientes ni otras sucursales. Su app es `js/sucursal.js` (`insertar`/`actualizar`/`borrar` de `datos.js` se desvían con `enSucursal`). Pantalla nueva para ellos = función `cp_suc_*` nueva, no una política.
-- El operador de Barra NUNCA debe poder saber cuánto debería haber: ni existencias, pesajes, ventas o mermas, ni la lista de etiquetas del almacén. Lo que pesa queda en `cp_capturas` hasta que un administrador lo compara (Pesar con reporte o Pesar botella).
+- El operador de Barra NUNCA debe poder saber cuánto debería haber: ni existencias, pesajes, ventas o mermas, ni la lista de etiquetas del almacén. Lo que pesa queda en `cp_capturas` hasta que un administrador lo compara en Pesar con reporte.
 - Cuentas y contraseñas: función de Supabase `supabase/functions/usuarios` (se pega en el panel; "Verify JWT" apagado porque revisa sola con `cp_usr_puede`). No cambia la contraseña de quien también entra a algo que quien pide no administra, ni la de una cuenta que ya existía.
 - Contraseña temporal: marca `cambiar_clave` en la cuenta; al entrar se pide una propia.
 
@@ -105,7 +105,7 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 - Por la API, Supabase rechaza `delete` sin `where`: dentro de funciones usar `where true`.
 
 ## Pendiente (por decisión del usuario: esperar)
-- Aplicar `migraciones/2027-01-02_guia_de_productos.sql` (sin ella todo sigue como antes: lo nuevo les aparece a todos). Las anteriores ya están en la base real.
+- Aplicar `migraciones/2027-01-02_guia_de_productos.sql` (sin ella todo sigue como antes: lo nuevo les aparece a todos). Y `migraciones/2027-01-02_pesar_solo_peso.sql` (sin ella Control de precios no puede guardar pesos en Pesar botella; la gente de sucursal sí). Las anteriores ya están en la base real.
 - Confirmar que la función `usuarios` está instalada en Supabase (sin ella no se crean cuentas).
 - Limpiar datos de prueba (`pruebas/limpiar_datos_de_prueba.sql`, o importar el Excel v9 real en Datos y respaldo).
 - Publicar en Netlify (`control-precios/netlify.toml` ya listo; carpeta a publicar: `control-precios`).

@@ -3,11 +3,11 @@
 import { html, useState, useMemo, useRef, fmt, Tabla, Chips, Cab, Campo, Info, NumInput, Modal, SelProducto, Filtro, Badge, Ayuda, intentar, toast, confirmar } from '../ui.js';
 import { insertar, actualizar, borrar, rpc } from '../datos.js';
 import { hoyISO } from '../calc.js';
-import { calcAlta, calcPesaje, baseDe, taraReferencia, densidadDe, resumenBotellas, SHOT_ML, TOLERANCIA,
+import { calcAlta, taraReferencia, densidadDe, resumenBotellas, SHOT_ML, TOLERANCIA,
   skuNuevo, parecidos, pareceCodigoBarras, validarProductoNuevo, PRESENTACIONES_ML } from '../peso.js';
 import { buscarCodigo } from './inventario.js';
 import { CampoUbicacion, useUbicacion, ubParaGuardar, nombreUbicacion } from './ubicacion-ui.js';
-import { hayVariasUbicaciones, capturasDe, cfgDeBarra, clienteDeUbicacion, dbDeCliente } from '../ubicaciones.js';
+import { hayVariasUbicaciones, cfgDeBarra, clienteDeUbicacion, dbDeCliente } from '../ubicaciones.js';
 
 const ES_ETIQUETA = /^(\d{16})$/;
 const g = (v) => (typeof v === 'number' && Number.isFinite(v) ? `${fmt.num(v, Number.isInteger(v) ? 0 : 1)} g` : '');
@@ -175,82 +175,6 @@ function PesoAlta_({ db: todo, recargar, ir }) {
   </div>`;
 }
 
-// ---------- Pesar botella ----------
-function PesoPesar_({ db, recargar, sub, ir }) {
-  const abiertas = db.botellas_peso.filter((b) => b.estado === 'En barra');
-  const [id, setId] = useState(() => (abiertas.some((b) => String(b.id) === sub) ? Number(sub) : abiertas.length === 1 ? abiertas[0].id : null));
-  const [peso, setPeso] = useState(null);
-  const [vendidos, setVendidos] = useState(null);
-  const [folio, setFolio] = useState('');
-  const [fecha, setFecha] = useState(hoyISO());
-  const [nota, setNota] = useState('');
-  const [guardando, setGuardando] = useState(false);
-
-  const b = abiertas.find((x) => x.id === id), cfg = cfgDeBarra(db, b && b.ubicacion_id);
-  const base = b ? baseDe(b, db.pesajes) : null, cap = b ? capturasDe(db, 'peso').get(String(b.id)) : null;
-  const r = b && peso ? calcPesaje({ botella: b, baseG: base, pesoBrutoG: peso, shotsVendidos: vendidos, tolerancia: tolCfg(cfg) }) : null;
-
-  const escanear = (codigo) => {
-    const x = buscarCodigo(db, codigo);
-    // Aquí salen todas las barras: también cuentan los códigos que aún no están en la guía.
-    const suyos = new Set((db.guia_productos || []).filter((g) => g.codigo && g.codigo === codigo.trim()).map((g) => g.sku));
-    const lista = abiertas.filter((bb) => (x && x.unidad ? bb.unidad_id === x.unidad.id : (x && bb.sku === x.p.sku) || suyos.has(bb.sku)));
-    if (!lista.length) { toast('No hay una botella en barra con ese código.', 'error'); return; }
-    setId(lista[0].id);
-    if (lista.length > 1) toast(`Hay ${lista.length} botellas de ese producto en barra: revisa que sea la correcta.`);
-  };
-
-  const guardar = async () => {
-    if (!b) return toast('Elige la botella.', 'error');
-    if (!r || !r.ok) return toast(r ? r.errores[0] : 'Escribe lo que marca la báscula.', 'error');
-    setGuardando(true);
-    const ok = await intentar(() => insertar('cp_pesajes', [{ botella_id: b.id, fecha, peso_bruto_g: peso, shots_vendidos: vendidos, folio_wansoft: folio.trim() || null, nota: nota.trim() || null }]));
-    setGuardando(false);
-    if (!ok) return;
-    const res = ok[0];
-    toast(res.resultado === 'Cuadra' ? 'Pesaje guardado: cuadra' : `Pesaje guardado: ${res.resultado.toLowerCase()} de ${g(Math.abs(res.diferencia_g))}`, res.resultado === 'Merma' ? 'error' : 'ok');
-    setPeso(null); setVendidos(null); setFolio(''); setNota('');
-    await recargar(['peso', 'inventario']);
-  };
-
-  return html`<div>
-    <${Cab} titulo="Pesar botella" ayuda="Compara lo que quedó en la botella contra los shots vendidos en Wansoft. Teórico = lo que había en el pesaje anterior (o la botella llena) menos los shots vendidos por el peso de cada shot. Real = lo que marca la báscula menos el vidrio. Si la diferencia pasa la tolerancia de Configuración, se marca Merma (falta líquido: shots servidos de más, cortesías o ventas sin registrar) o Sobrante (sobra líquido: shots cobrados que no se sirvieron o mal capturados en Wansoft)." />
-    ${!abiertas.length ? html`<div class="vacio">No hay botellas en barra. <button class="enlace" onClick=${() => ir('peso-alta')}>Da de alta una botella</button>.</div>` : html`
-    <div class="rejilla-res">
-      <div class="tarjeta"><h3>Botella</h3>
-        <${Campo} t="Botella en barra"><select value=${id ?? ''} onChange=${(e) => setId(Number(e.target.value) || null)}>
-          <option value="">Elige…</option>
-          ${abiertas.map((x) => html`<option value=${x.id} selected=${x.id === id}>${nombreBotella(x)}${hayVariasUbicaciones(db.ubicaciones) ? ' · ' + nombreUbicacion(db, x.ubicacion_id) : ''}</option>`)}</select><//>
-        <${Campo} t="O escanea su etiqueta"><input placeholder="Código y Enter" onKeyDown=${(e) => { if (e.key === 'Enter') { e.preventDefault(); escanear(e.target.value.trim()); e.target.value = ''; } }} /><//>
-        ${b ? html`<dl class="resumen">
-          <dt>Vidrio (tara)</dt><dd>${g(b.tara_g)}</dd>
-          <dt>Peso por shot</dt><dd>${g(b.gramos_shot)} (${fmt.num(b.shot_ml)} ml)</dd>
-          <dt>Líquido de partida</dt><dd>${g(base)} ≈ ${shots(base / b.gramos_shot)} shots</dd>
-        </dl>` : null}
-      </div>
-      <div class="tarjeta"><h3>Pesaje</h3>
-        <div class="rejilla2">
-          <${Campo} t="Peso en báscula (g)" ayuda="La botella como está, con tapa o pourer si así se dio de alta."><${NumInput} value=${peso} onInput=${setPeso} />${cap && Number(cap.valor) !== peso ? html`<button type="button" class="enlace" onClick=${() => { setPeso(Number(cap.valor)); setFecha(new Date(cap.actualizado).toLocaleDateString('sv-SE')); }}>Usar ${g(Number(cap.valor))}, lo que pesó ${cap.correo}</button>` : null}<//>
-          <${Campo} t="Shots vendidos (Wansoft)" ayuda="Desde el pesaje anterior; 0 si no hubo."><${NumInput} value=${vendidos} onInput=${setVendidos} /><//>
-          <${Campo} t="Corte o folio de Wansoft"><input value=${folio} onInput=${(e) => setFolio(e.target.value)} /><//>
-          <${Campo} t="Fecha"><input type="date" value=${fecha} onInput=${(e) => setFecha(e.target.value)} /><//>
-        </div>
-        <${Campo} t="Nota (opcional)"><input value=${nota} onInput=${(e) => setNota(e.target.value)} /><//>
-      </div>
-      ${r && r.real_g !== undefined ? html`<div class="tarjeta"><h3>Cuadre <${Badge} v=${r.resultado} /></h3>
-        <dl class="resumen">
-          <dt>Teórico</dt><dd>${g(r.teorico_g)} · ${shots(r.shots_teoricos)} shots</dd>
-          <dt>Real</dt><dd>${g(r.real_g)} · ${shots(r.shots_reales)} shots</dd>
-          <dt>Diferencia</dt><dd class=${r.diferencia_g < 0 ? 'neg' : r.diferencia_g > 0 ? 'pos' : ''}>${r.diferencia_g > 0 ? '+' : ''}${g(r.diferencia_g)} · ${r.shots_diferencia > 0 ? '+' : ''}${shots(r.shots_diferencia)} shots</dd>
-          <dt>Tolerancia</dt><dd>±${g(r.tolerancia_g)} (${fmt.pct(tolCfg(cfg), 0)})</dd>
-        </dl>
-      </div>` : null}
-    </div>
-    ${r && !r.ok ? html`<div class="aviso rojo">${r.errores.map((e) => html`<div>${e}</div>`)}</div>` : null}
-    <div class="barra-accion"><button class="btn" disabled=${guardando || !b} onClick=${guardar}>${guardando ? 'Guardando…' : 'Guardar pesaje'}</button></div>`}
-  </div>`;
-}
-
 // ---------- Botellas en barra ----------
 function PesoBotellas_({ db, recargar, ir }) {
   const [ver, setVer] = useState('En barra');
@@ -310,9 +234,9 @@ function PesoBotellas_({ db, recargar, ir }) {
         { k: 'real_g', t: 'Real', f: g },
         { k: 'diferencia_g', t: 'Diferencia', f: g },
         { k: 'resultado', t: 'Resultado', f: (v) => html`<${Badge} v=${v} />` },
-        { k: 'folio_wansoft', t: 'Corte Wansoft' },
+        { k: 'folio_wansoft', t: 'Reporte de Wansoft' },
       ]} />
-      <${Ayuda} t="Los pesajes no se editan">Cada pesaje queda guardado tal cual, para que el historial de la merma sea confiable. Si uno salió mal, anota uno nuevo con la nota de la corrección.<//>
+      <${Ayuda} t="Los pesajes no se editan">Cada pesaje queda guardado tal cual, para que el historial de la merma sea confiable. Si uno salió mal, el siguiente pesaje corrige lo que queda en la botella.<//>
       <div class="barra-accion">
         ${b.estado === 'En barra' ? html`<button class="btn" onClick=${() => ir('peso-pesar/' + b.id)}>Pesar</button>
           <button class="btn sec" onClick=${terminar}>Marcar terminada</button>` : null}
@@ -322,5 +246,4 @@ function PesoBotellas_({ db, recargar, ir }) {
   </div>`;
 }
 export const PesoAlta = (props) => (props.db.botellas_peso ? html`<${PesoAlta_} ...${props} />` : html`<${SinBase} titulo="Alta de botella" />`);
-export const PesoPesar = (props) => (props.db.botellas_peso ? html`<${PesoPesar_} ...${props} />` : html`<${SinBase} titulo="Pesar botella" />`);
 export const PesoBotellas = (props) => (props.db.botellas_peso ? html`<${PesoBotellas_} ...${props} />` : html`<${SinBase} titulo="Botellas en barra" />`);

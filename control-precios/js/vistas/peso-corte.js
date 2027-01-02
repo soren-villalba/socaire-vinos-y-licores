@@ -27,7 +27,7 @@ function PesoCorte_({ db, recargar, ir }) {
   const pesos = useMemo(() => ({ ...Object.fromEntries([...capturas].map(([id, c]) => [id, Number(c.valor)])), ...escritos }), [capturas, escritos]);
   const captura = (f) => { const c = capturas.get(String(f.botella.id)); return c && Number(c.valor) === f.peso ? c : null; };
   const [guardadas, setGuardadas] = useState([]); // botellas ya guardadas con este reporte: no se vuelven a contar
-  const [folio, setFolio] = useState(folioDe(reporte));
+  const folio = folioDe(reporte); // el periodo del reporte: no se escribe a mano
   const [fecha, setFecha] = useState(hoyISO());
   const [guardando, setGuardando] = useState(false);
 
@@ -58,11 +58,13 @@ function PesoCorte_({ db, recargar, ir }) {
   const conPeso = grupos.flatMap((x) => x.filas).filter((f) => f.peso > 0).map((f) => ({ b: f.botella, u: ultimaFecha(db, f.botella) }));
   const antes = reporte && reporte.desde ? conPeso.filter((x) => reporte.desde < x.u) : [];
   const hueco = reporte && reporte.desde ? conPeso.filter((x) => reporte.desde > diaSiguiente(x.u)) : [];
-  const repetido = folio.trim() && filasListas.some((f) => db.pesajes.some((p) => p.botella_id === f.botella.id && p.folio_wansoft === folio.trim()));
+  // Y debe terminar el día en que se pesó, o el anterior: si no, se cuentan ventas de más o de menos
+  const desfase = reporte && reporte.hasta ? grupos.flatMap((x) => x.filas).filter((f) => f.peso > 0).map((f) => ({ b: f.botella, u: captura(f) ? diaLocal(captura(f).actualizado) : fecha })).filter((x) => x.u < reporte.hasta || x.u > diaSiguiente(reporte.hasta)) : [];
+  const repetido = folio && filasListas.some((f) => db.pesajes.some((p) => p.botella_id === f.botella.id && p.folio_wansoft === folio));
 
   // El reporte es de un cliente: al pasar a una barra de otro, se cierra.
-  const cambiarUb = (id) => { if (clienteDeUbicacion(db, id) !== cliente) { setFolio(''); setGuardadas([]); } setUb(id); };
-  const abrir = (r) => { setReporte(r); setFolio(folioDe(r)); setGuardadas([]); };
+  const cambiarUb = (id) => { if (clienteDeUbicacion(db, id) !== cliente) setGuardadas([]); setUb(id); };
+  const abrir = (r) => { setReporte(r); setGuardadas([]); };
   const escanear = (codigo) => {
     const x = buscarCodigo(dbDeCliente(db, cliente), codigo);
     const b = x ? botellas.filter((y) => !guardadas.includes(y.id)).filter((y) => (x.unidad ? y.unidad_id === x.unidad.id : y.sku === x.p.sku)) : [];
@@ -74,7 +76,7 @@ function PesoCorte_({ db, recargar, ir }) {
   const guardar = async () => {
     setGuardando(true);
     const filas = listos.flatMap((x) => x.filas.map((f) => ({
-      botella_id: f.botella.id, fecha: captura(f) ? diaLocal(captura(f).actualizado) : fecha, peso_bruto_g: f.peso, shots_vendidos: f.shots, folio_wansoft: folio.trim() || null,
+      botella_id: f.botella.id, fecha: captura(f) ? diaLocal(captura(f).actualizado) : fecha, peso_bruto_g: f.peso, shots_vendidos: f.shots, folio_wansoft: folio || null,
       nota: x.filas.length > 1 ? `Reporte de Wansoft: ${n1(x.shots)} shots repartidos entre ${x.filas.length} botellas` : 'Reporte de Wansoft',
     })));
     // Una sola inserción: si la base rechaza una botella, no se guarda ninguna.
@@ -96,8 +98,7 @@ function PesoCorte_({ db, recargar, ir }) {
   return html`<div>${cab}
     <div class="tarjeta"><h3>1. Reporte de Wansoft</h3>
       <div class="rejilla2">
-        <${Campo} t="Corte o folio de Wansoft"><input value=${folio} onInput=${(e) => setFolio(e.target.value)} /><//>
-        <${Campo} t="Fecha"><input type="date" value=${fecha} onInput=${(e) => setFecha(e.target.value)} /><//>
+        <${Campo} t="Fecha" ayuda="Para los pesos que escribas aquí. Los que ya se pesaron conservan su día."><input type="date" value=${fecha} onInput=${(e) => setFecha(e.target.value)} /><//>
         <${CampoUbicacion} db=${db} value=${ub} onChange=${cambiarUb} t="Barra / ubicación" />
       </div>
       <${SubirReporte} onListo=${abrir} chico=${!!reporte} t=${reporte ? 'Cambiar el reporte' : undefined} />
@@ -117,21 +118,22 @@ function PesoCorte_({ db, recargar, ir }) {
       <${Campo} t="Escanea una etiqueta para ir a su botella (opcional)"><input placeholder="Código y Enter" onKeyDown=${(e) => { if (e.key === 'Enter') { e.preventDefault(); escanear(e.target.value.trim()); e.target.value = ''; } }} /><//>
       ${antes.length ? html`<div class="aviso rojo">El reporte empieza el ${fmt.fecha(reporte.desde)}, antes del último pesaje o alta de ${lista(antes)}. Sus ventas anteriores se contarían otra vez: saca un reporte desde ese día.</div>` : null}
       ${hueco.length ? html`<div class="aviso ambar">El reporte empieza el ${fmt.fecha(reporte.desde)} y faltan días desde el último pesaje de ${lista(hueco)}. Lo vendido en esos días saldría como merma.</div>` : null}
+      ${desfase.length ? html`<div class="aviso ambar">El reporte termina el ${fmt.fecha(reporte.hasta)} y no coincide con el día en que se pesó ${lista(desfase)}. La diferencia saldría mal: usa un reporte que termine ese día o vuelve a pesar.</div>` : null}
       ${!grupos.length ? html`<div class="vacio">${guardadas.length ? 'Ya se guardaron todas las botellas de esta barra.' : 'No hay botellas en esta barra.'}</div>` : null}
       ${grupos.map((x) => html`<div class="corte-grupo" key=${x.sku}>
         <div class="corte-tit"><b>${x.producto}</b>${reporte ? html`<span class="tenue">${x.ml ? `${n1(x.shots)} shots en el reporte` : 'Sin ventas en el reporte'}</span>` : null}
           ${reporte ? html`<span class=${'badge ' + ESTADO[x.estado][0]}>${ESTADO[x.estado][1]}</span>` : null}</div>
         ${x.filas.map((f) => html`<div class="corte-bot" id=${'peso-b' + f.botella.id} key=${f.botella.id}>
-          <span class="tenue">#${f.botella.id} · ${db.pesajes.some((p) => p.botella_id === f.botella.id) ? 'último pesaje' : 'alta'} ${fmt.fecha(ultimaFecha(db, f.botella))} · tenía ${n1(f.base / f.botella.gramos_shot)} shots${captura(f) ? html`<br />Pesó ${captura(f).correo}, ${fmt.fecha(diaLocal(captura(f).actualizado))}` : null}</span>
+          <span class="tenue">#${f.botella.id} · ${db.pesajes.some((p) => p.botella_id === f.botella.id) ? 'último pesaje' : 'alta'} ${fmt.fecha(ultimaFecha(db, f.botella))} · tenía ${n1(f.base / f.botella.gramos_shot)} shots${captura(f) ? html`<br />${captura(f).correo ? `Pesó ${captura(f).correo}` : 'Pesada'}, ${fmt.fecha(diaLocal(captura(f).actualizado))}` : null}</span>
           <${Campo} t="Peso en báscula (g)"><${NumInput} value=${f.peso} onInput=${(v) => setPesos((p) => ({ ...p, [f.botella.id]: v }))} /><//>
           <span class="corte-res">${reporte && f.r && f.r.resultado ? html`<${Badge} v=${f.r.resultado} /> <small class=${f.r.diferencia_g < 0 ? 'neg' : f.r.diferencia_g > 0 ? 'pos' : ''}>${f.r.diferencia_g > 0 ? '+' : ''}${n1(f.r.shots_diferencia)} shots</small>` : null}</span>
         </div>`)}
         ${reporte && x.errores.length ? html`<div class="aviso rojo">${x.errores.map((e) => html`<div>${e}</div>`)}</div>` : null}
       </div>`)}
     </div>
-    ${repetido ? html`<div class="aviso ambar">Alguna de estas botellas ya tiene un pesaje con el corte ${folio.trim()}. Si lo guardas otra vez, sus shots se cuentan dos veces.</div>` : null}
+    ${repetido ? html`<div class="aviso ambar">Alguna de estas botellas ya tiene un pesaje con este mismo reporte (${folio}). Si lo guardas otra vez, sus shots se cuentan dos veces.</div>` : null}
     <div class="barra-accion"><button class="btn" disabled=${guardando || !reporte || faltan.length > 0 || !listos.length} onClick=${guardar}>${guardando ? 'Guardando…' : `Guardar pesajes (${filasListas.length})`}</button>
-      ${conMerma ? html`<span class="corte-merma neg">${conMerma} con merma</span>` : null}</div>
+      ${reporte && conMerma ? html`<span class="corte-merma neg">${conMerma} con merma</span>` : null}</div>
     ${editar ? html`<${EditorItem} x=${editar} cliente=${cliente} db=${db} cfg=${cfg} sugerir=${sugerir} recargar=${recargar} onCerrar=${() => setEditar(null)} />` : null}
   </div>`;
 }

@@ -14,7 +14,8 @@ import { InvEscaneo, InvConteo, InvCodigos, InvMovimientos } from './vistas/inve
 import { InvExistencias, InvRecibir, InvSurtir } from './vistas/inventario-flujo.js';
 import { InvEtiquetas } from './vistas/inventario-etiquetas.js';
 import { InvTraspasos } from './vistas/traspasos.js';
-import { PesoBotellas, PesoPesar, PesoAlta } from './vistas/peso.js';
+import { PesoBotellas, PesoAlta } from './vistas/peso.js';
+import { PesoPesar } from './vistas/pesar.js';
 import { PesoCorte } from './vistas/peso-corte.js';
 import { PesoMermas } from './vistas/mermas.js';
 import { WansoftItems, Recetas } from './vistas/wansoft.js';
