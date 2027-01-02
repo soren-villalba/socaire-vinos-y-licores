@@ -32,11 +32,23 @@ function Bitacora({ db, api }) {
     { k: 'semana_id', t: 'Semana', f: (v) => (sem.get(v) ? nombreSemana(sem.get(v).lunes) : '') }, { k: 'detalle', t: 'Detalle', sort: false, cls: 'rec-lleva', f: (_v, x) => legible(db, x) }, { k: 'correo', t: 'Quién' }]} />`;
 }
 
-export function Config({ db, api, recargar, recargarCocinas, ir }) {
-  const [v, setV] = useState('cocina'), [n, setN] = useState(db.cocina.nombre);
-  return html`<${Cab} titulo="Configuración" /><${Filtro} valor=${v} onCambio=${setV} opciones=${[{ v: 'cocina', t: 'Cocina' }, { v: 'usuarios', t: 'Usuarios' }, { v: 'importar', t: 'Importar Excel' }, { v: 'bitacora', t: 'Bitácora' }]} />
-    ${v === 'usuarios' ? html`<${Usuarios} api=${api.usuarios} titulo=${false} />` : v === 'importar' ? html`<${Importar} ...${{ db, api, recargar, ir }} />` : v === 'bitacora' ? html`<${Bitacora} ...${{ db, api }} />` : html`<div class="tarjeta">
-      <form class="fila-corr" onSubmit=${(e) => { e.preventDefault(); if (!n.trim()) return toast('Escribe el nombre.', 'error'); intentar(async () => { await api.guardarCocina(db.cocina.id, { nombre: n.trim() }); await recargarCocinas(); }, 'Guardado'); }}><${Campo} t="Nombre de la cocina"><input value=${n} onInput=${(e) => setN(e.target.value)} /><//><button class="btn">Guardar</button></form>
-      <label class="check"><input type="checkbox" checked=${db.cocina.cocido_existe} onChange=${(e) => { const x = e.target.checked; intentar(async () => { await api.guardarCocina(db.cocina.id, { cocido_existe: x }); await recargarCocinas(); }, 'Guardado'); }} /> Lo cocido y crudo ya preparado cuenta como existencia y pasa a la semana siguiente<${Info}>Si no está marcado, se resta de lo que debería quedar y no pasa a la siguiente semana, como en el Excel. Las semanas cerradas no cambian.<//></label></div>
-      ${api.demo ? html`<div class="tarjeta"><h3>Práctica<${Info}>Vuelve a los datos inventados del principio.<//></h3><button class="btn sec" onClick=${async () => { api.reiniciar(); await recargarCocinas(); toast('Listo'); }}>Reiniciar la práctica</button></div>` : null}`}`;
+/** Nombre y forma de contar. Igual que en Barra, nada cambia hasta Guardar. */
+function Cocina({ db, api, recargarCocinas }) {
+  const c = db.cocina, [n, setN] = useState(c.nombre), [cocido, setCocido] = useState(c.cocido_existe), [ocupado, setOcupado] = useState(false);
+  const guardar = async (e) => {
+    e.preventDefault();
+    if (!n.trim()) return toast('Escribe el nombre.', 'error');
+    setOcupado(true); await intentar(async () => { await api.guardarCocina(c.id, { nombre: n.trim(), cocido_existe: cocido }); await recargarCocinas(); }, 'Guardado'); setOcupado(false);
+  };
+  return html`<form class="tarjeta conf-barra" onSubmit=${guardar}><${Campo} t="Nombre de la cocina"><input value=${n} maxlength="80" onInput=${(e) => setN(e.target.value)} /><//>
+      <label class="check"><input type="checkbox" checked=${cocido} onChange=${(e) => setCocido(e.target.checked)} /> Lo cocido y crudo ya preparado cuenta como existencia y pasa a la semana siguiente<${Info}>Si no está marcado, se resta de lo que debería quedar y no pasa a la siguiente semana, como en el Excel. Las semanas cerradas no cambian.<//></label>
+      <div class="barra-accion"><button class="btn" disabled=${ocupado}>Guardar</button></div></form>
+    ${api.demo ? html`<div class="tarjeta"><h3>Práctica<${Info}>Vuelve a los datos inventados del principio.<//></h3><button class="btn sec" onClick=${async () => { api.reiniciar(); await recargarCocinas(); toast('Listo'); }}>Reiniciar la práctica</button></div>` : null}`;
+}
+
+export function Config({ db, api, recargar, recargarCocinas, ir, sub }) {
+  const ops = [{ v: 'cocina', t: 'Cocina' }, { v: 'usuarios', t: 'Usuarios' }, { v: 'importar', t: 'Importar Excel' }, { v: 'bitacora', t: 'Bitácora' }], v = ops.some((o) => o.v === sub) ? sub : 'cocina';
+  return html`<${Cab} titulo="Configuración" /><${Filtro} valor=${v} onCambio=${(x) => ir('config/' + x)} opciones=${ops} />
+    ${v === 'usuarios' ? html`<${Usuarios} api=${api.usuarios} titulo=${false} />` : v === 'importar' ? html`<${Importar} ...${{ db, api, recargar, ir }} />` : v === 'bitacora' ? html`<${Bitacora} ...${{ db, api }} />`
+      : html`<${Cocina} key=${[db.cocina.nombre, db.cocina.cocido_existe].join()} ...${{ db, api, recargarCocinas }} />`}`;
 }

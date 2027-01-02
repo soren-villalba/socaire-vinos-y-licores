@@ -5,7 +5,7 @@ import { rpc, xlsx } from '../datos.js';
 import { round } from '../calc.js';
 import { SHOT_ML } from '../peso.js';
 import { leerLibro, unirItems, faltaEn, sugeridor } from '../wansoft.js';
-import { deCliente, cfgDeCliente } from '../ubicaciones.js';
+import { deCliente, cfgDeCliente, dbDeCliente } from '../ubicaciones.js';
 import { useCliente, CampoCliente } from './ubicacion-ui.js';
 
 export const n1 = (v) => { const x = round(v, 1); return fmt.num(x, Number.isInteger(x) ? 0 : 1); };
@@ -53,7 +53,8 @@ const textoReceta = (db, x) => x.receta.map((r) => `${nombreProd(db, r.sku)} (${
 const Estado = ({ x }) => { const f = faltaEn(x); return html`<span class=${'badge ' + (f ? 'ambar' : x.contar ? 'verde' : 'gris')}>${f === 'decidir' ? 'Por decidir' : f === 'receta' ? 'Falta receta' : x.contar ? 'Se cuenta' : 'No se cuenta'}</span>`; };
 
 /** Receta de un item: qué productos se descuentan y cuántos ml de cada uno por venta. */
-export function EditorItem({ x, cliente, db, cfg, sugerir, onCerrar, recargar }) {
+export function EditorItem({ x, cliente, db: todo, cfg, sugerir, onCerrar, recargar }) {
+  const db = useMemo(() => dbDeCliente(todo, cliente), [todo, cliente]);
   const shot = shotCfg(cfg);
   const inicial = () => {
     if (x.receta.length) return x.receta;
@@ -108,7 +109,7 @@ function Sugerencias({ lista, cliente, db, cfg, onCerrar, recargar }) {
   <//>`;
 }
 
-export const useSugeridor = (db) => useMemo(() => sugeridor(db.productos, (db.botellas_peso || []).filter((b) => b.estado === 'En barra').map((b) => b.sku)), [db.productos, db.botellas_peso]);
+export const useSugeridor = (db, cliente) => useMemo(() => sugeridor(dbDeCliente(db, cliente).productos, (db.botellas_peso || []).filter((b) => b.estado === 'En barra').map((b) => b.sku)), [db.productos, db.guia_productos, db.botellas_peso, cliente]);
 
 // ---------- Items ----------
 function WansoftItems_({ db, recargar }) {
@@ -121,7 +122,7 @@ function WansoftItems_({ db, recargar }) {
   const [busca, setBusca] = useState('');
   const [editar, setEditar] = useState(null);
   const [verSug, setVerSug] = useState(false);
-  const sugerir = useSugeridor(db);
+  const sugerir = useSugeridor(db, cliente);
   const items = useMemo(() => unirItems(reporte ? reporte.items : [], ...guardados), [reporte, guardados]);
   const sugeridas = useMemo(() => items.filter((x) => faltaEn(x)).map((x) => ({ x, s: sugerir(x) })).filter((y) => y.s && y.s.seguro), [items, sugerir]);
   const deTipo = items.filter((x) => (tipo === 'todos' || x.tipo === tipo || (tipo === 'licor' && x.contar)));
@@ -183,7 +184,7 @@ function Recetas_({ db, recargar, ir }) {
   const [ver, setVer] = useState('listas');
   const [busca, setBusca] = useState('');
   const [editar, setEditar] = useState(null);
-  const sugerir = useSugeridor(db);
+  const sugerir = useSugeridor(db, cliente);
   const items = useMemo(() => unirItems(reporte ? reporte.items : [], ...guardados).filter((x) => x.contar !== false), [reporte, guardados]);
   const faltan = items.filter((x) => faltaEn(x)), listas = items.filter((x) => !faltaEn(x));
   const q = busca.trim().toLowerCase();

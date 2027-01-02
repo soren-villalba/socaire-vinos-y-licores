@@ -314,6 +314,7 @@ button.chip:hover { border-color: var(--marca2); }
 .cuenta .menu-lista small { display: block; padding: 4px 10px 8px; margin-bottom: 4px; border-bottom: 1px solid var(--linea); color: var(--txt2); overflow-wrap: anywhere; }
 .cuenta .menu-lista button { display: flex; align-items: center; gap: 10px; }
 .cuenta .menu-lista .ico { color: var(--txt2); }
+.lateral .cuenta .tema-switch { display: none; } .cuenta .menu-lista .tema-switch { display: flex; margin: 0; }
 
 /* Interruptor claro / oscuro */
 .tema-switch {

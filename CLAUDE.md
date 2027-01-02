@@ -44,7 +44,7 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 - Shot por defecto 44 ml (750 ml = 17 shots), editable por barra en Configuración y por botella. Tolerancia 5% del líquido lleno, editable en Configuración.
 - Teórico = real del pesaje anterior (o líquido lleno) − shots vendidos en Wansoft × gramos por shot. Real = báscula − tara. Fuera de tolerancia: Merma (falta) o Sobrante (sobra).
 - NUNCA aceptar el alta de una botella abierta (tara y salubridad): casilla de sello obligatoria, tara mínima 50 g y tara parecida a la de otras botellas del mismo SKU.
-- Pesajes append-only. No hay integración con Wansoft: los shots se teclean por pesaje o salen del Excel "Ventas por sucursal" en Pesar con reporte.
+- Pesajes append-only. No hay integración con Wansoft: los shots salen solo del Excel "Ventas por sucursal" en Pesar con reporte; nadie teclea shots, corte ni folio (pedido de Soren, 2027-01-02). Pesar botella (`js/vistas/pesar.js`, la misma tabla para operador, administrador y Control de precios) solo guarda el peso en `cp_capturas`; se vuelve pesaje al compararlo con el reporte. Migración `migraciones/2027-01-02_pesar_solo_peso.sql`: deja que Control de precios también capture.
 - Reporte, items y recetas de Wansoft: `js/wansoft.js` (pruebas `tests/wansoft.test.mjs`, con datos inventados), pantallas `js/vistas/wansoft.js` (Items de Wansoft, Recetas) y `js/vistas/peso-corte.js`, migración `migraciones/2026-12-28_items_y_recetas_wansoft.sql`. Solo bebidas con licor quedan por decidir; comida, refrescos, cerveza y botellas completas no se cuentan salvo que la persona lo cambie. No se guarda ninguna venta ni importe del reporte.
 - Con varias botellas del mismo SKU hay que pesarlas todas y los shots se reparten según lo que bajó cada una. No se guarda ningún pesaje mientras haya bebidas vendidas sin decidir o sin receta.
 - Mermas (`js/mermas.js`, `js/vistas/mermas.js`): por periodo, barra y producto, según la fecha del pesaje. Suma todo lo que faltó, también dentro de la tolerancia; el sobrante va aparte. Sin SQL propio: el administrador usa los pesajes de `cp_suc_cargar` (sus barras, sin dinero) y solo Control de precios ve el costo. El operador nunca lo ve.
@@ -53,6 +53,7 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 ## Inventario de cocina (2026-12-29)
 - Fórmulas espejo del Excel de cocina en `cocina/js/calc.js`: teórico = inicial + entradas − merma − (cocido + crudos) − ventas × receta; el % es sobre inicial + entradas. Semana de lunes a domingo; pertenece al mes en que termina.
 - Migración `migraciones/2026-12-29_cocina.sql`. Los permisos viven en la base: el operador NUNCA puede leer ventas, recetas, precios, cierres ni bitácora, ni por la API. No mostrarle nada que revele cuánto debería quedar.
+- Mismo diseño que la Barra de sucursal (pedido de Soren, 2027-01-02): `cocina/js/app.js` se arma como `js/sucursal.js`. El administrador tiene Inventario (con pestañas), Clientes si le toca, y Configuración; el operador, sus dos capturas. En el celular, nombre, cuenta y Barra | Cocina van arriba, sin panel que se abre. Si cambia el armado de una, cambiar la otra. Solo difieren el color y el logo.
 - Captura (`cocina/js/vistas/captura.js`, pedido de Soren): una sola tabla de celdas (inicial, entrada, merma, cocido, crudo, final), con filtro por grupo; las columnas calculadas son solo del administrador. Entrada y Merma son el total de la semana: `coc_fijar_total` ajusta los registros de `coc_movimientos`.
 - Recetas y precios con fecha `desde` (lunes); nunca alcanzan una semana cerrada. Al cerrar se guarda la foto en `coc_cierres` y los reportes leen de ahí. Solo se reabre la última cerrada, con motivo.
 - Receta sin renglones = no lleva inventario; platillo sin ninguna versión = falta decidir. La clave del platillo es su nombre sin prefijo de canal.
@@ -66,16 +67,22 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 - Existencias, conteo y traspasos son de Control de precios: el cliente aún no debe usar esa parte. No regresarlos a la gente de sucursal sin que Soren lo pida.
 - Un usuario de Cocina entra a Barra SOLO si se le concede; con los dos permisos ve el cambio Barra | Cocina arriba del menú (`CambioApp` en `ui.js`), igual en las dos. Contraseña y Salir van en `MenuCuenta`, al pie del menú.
 - La gente de sucursal NUNCA tiene políticas sobre tablas `cp_`: lee con `cp_suc_cargar` y guarda con las demás `cp_suc_*`, que no regresan costos, precios, clientes ni otras sucursales. Su app es `js/sucursal.js` (`insertar`/`actualizar`/`borrar` de `datos.js` se desvían con `enSucursal`). Pantalla nueva para ellos = función `cp_suc_*` nueva, no una política.
-- El operador de Barra NUNCA debe poder saber cuánto debería haber: ni existencias, pesajes, ventas o mermas, ni la lista de etiquetas del almacén. Lo que pesa queda en `cp_capturas` hasta que un administrador lo compara (Pesar con reporte o Pesar botella).
+- El operador de Barra NUNCA debe poder saber cuánto debería haber: ni existencias, pesajes, ventas o mermas, ni la lista de etiquetas del almacén. Lo que pesa queda en `cp_capturas` hasta que un administrador lo compara en Pesar con reporte.
 - Cuentas y contraseñas: función de Supabase `supabase/functions/usuarios` (se pega en el panel; "Verify JWT" apagado porque revisa sola con `cp_usr_puede`). No cambia la contraseña de quien también entra a algo que quien pide no administra, ni la de una cuenta que ya existía.
 - Contraseña temporal: marca `cambiar_clave` en la cuenta; al entrar se pide una propia.
 
 ## Clientes (2026-12-31)
 - Un solo sistema, una base y un sitio para todos: cliente → tiendas → usuarios, como Wansoft (pedido de Soren). Migración `migraciones/2026-12-31_clientes.sql`; pantalla Clientes (`js/clientes.js`), la misma en Barra y en Cocina porque un cliente puede tener solo una de las dos (pedido de Soren); solo para Control de precios. Lo que se maneje por cliente debe estar en los dos sistemas. Al agregar una tienda se propone solo el sistema en el que se está.
 - `cp_clientes`; una tienda es una `cp_ubicaciones`, una `coc_cocinas` o las dos con el mismo nombre dentro del cliente. `cliente_id` es obligatorio en ambas; si falta al insertar, lo pone el disparador `cp_poner_cliente`.
-- El aislamiento lo dan los permisos por tienda (`cp_accesos`, `coc_accesos`). Tabla o función nueva que se comparta entre sucursales = llevar `cliente_id` y filtrar por él. Items y recetas de Wansoft de Barra son por cliente; el catálogo de botellas y sus códigos (sin precios) es común a propósito.
+- El aislamiento lo dan los permisos por tienda (`cp_accesos`, `coc_accesos`). Tabla o función nueva que se comparta entre sucursales = llevar `cliente_id` y filtrar por él. Items y recetas de Wansoft de Barra son por cliente; el catálogo de botellas y sus códigos (sin precios) es común a propósito, con revisión (ver Guía de productos).
 - Los nombres de tienda en Barra son únicos en todo el sistema (el respaldo las busca por nombre); en Cocina, por cliente.
 - `cp_cliente` en localStorage = cliente elegido en Items y Recetas. El reporte de Wansoft abierto es de un cliente y se cierra al cambiar a otro.
+
+## Guía de productos (2027-01-02, pedido de Soren)
+- El catálogo solo orienta: en Alta de botella la lista sale al escribir (`alEscribir` en `SelProducto`), con las presentaciones juntas. El peso inicial no se autollena: cada botella se pesa.
+- Un producto nuevo lo usa de inmediato el cliente que lo dio de alta; los demás no lo ven hasta que un SUDO lo agrega en Productos → Guía de productos (`js/vistas/guia.js`). Lo que da de alta Control de precios sin ser SUDO también espera revisión; lo de un SUDO entra directo.
+- Migración `migraciones/2027-01-02_guia_de_productos.sql`, tabla `cp_guia_productos` (sin llave a `cp_productos` para sobrevivir a la restauración del Excel). Qué ve cada cliente: `cp_productos_de` y `cp_codigos_de` en la base, `dbDeCliente` (`ubicaciones.js`) en la página; si cambia uno, cambiar el otro. Trae las versiones vigentes de `cp_suc_cargar`, `cp_suc_alta` y `cp_suc_producto`: si se repite una migración anterior, repetir esta.
+- La clave de un producto usado en botellas de barra o recetas no se puede cambiar.
 
 ## SUDO (2026-12-31, nombre y regla de Soren)
 - Migración `migraciones/2026-12-31_sudo.sql`, tabla `cp_sudo`. SUDO incluye Control de precios y administrador en todas las cocinas, también las nuevas. Nadie puede quitarle el acceso, bajarlo ni cambiar su contraseña.
@@ -98,7 +105,7 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 - Por la API, Supabase rechaza `delete` sin `where`: dentro de funciones usar `where true`.
 
 ## Pendiente (por decisión del usuario: esperar)
-- Aplicar `migraciones/2026-12-31_altas_solo_control_de_precios.sql` (sin ella un administrador ya no ve el botón, pero la base aún se lo permite). Las anteriores ya están en la base real.
+- Aplicar `migraciones/2027-01-02_guia_de_productos.sql` (sin ella todo sigue como antes: lo nuevo les aparece a todos). Y `migraciones/2027-01-02_pesar_solo_peso.sql` (sin ella Control de precios no puede guardar pesos en Pesar botella; la gente de sucursal sí). Las anteriores ya están en la base real.
 - Confirmar que la función `usuarios` está instalada en Supabase (sin ella no se crean cuentas).
 - Limpiar datos de prueba (`pruebas/limpiar_datos_de_prueba.sql`, o importar el Excel v9 real en Datos y respaldo).
 - Publicar en Netlify (`control-precios/netlify.toml` ya listo; carpeta a publicar: `control-precios`).

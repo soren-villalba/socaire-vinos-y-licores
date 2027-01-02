@@ -149,8 +149,9 @@ export function NumInput({ value, onInput, pct = false, placeholder, min, paso =
 const round6 = (v) => Math.round(v * 1e6) / 1e6;
 
 // Selector de producto con búsqueda (SKU o nombre)
+// alEscribir (opcional): la lista solo orienta; no se abre hasta que se escribe algo y junta las presentaciones de un mismo producto.
 // onCodigo (opcional): recibe lo escrito al presionar Enter (la pistola teclea el código y Enter). Si regresa true, ya lo atendió.
-export function SelProducto({ productos, value, onChange, placeholder = 'Buscar producto o SKU…', onCodigo, onNuevo }) {
+export function SelProducto({ productos, value, onChange, placeholder = 'Buscar producto o SKU…', onCodigo, onNuevo, alEscribir }) {
   const prod = productos.find((p) => p.sku === value);
   const nombre = (p) => `${p.producto} · ${p.sku}`;
   const [txt, setTxt] = useState(prod ? nombre(prod) : value || '');
@@ -168,18 +169,22 @@ export function SelProducto({ productos, value, onChange, placeholder = 'Buscar 
   const opciones = useMemo(() => {
     const palabras = sinAcento(txt).split(/\s+/).filter(Boolean);
     const lista = palabras.length ? productos.filter((p) => { const h = sinAcento(nombre(p)); return palabras.every((w) => h.includes(w)); }) : productos;
-    return lista.slice(0, 12);
-  }, [txt, productos]);
+    if (!alEscribir) return lista.slice(0, 12);
+    return [...lista].sort((a, b) => a.producto.localeCompare(b.producto, 'es', { numeric: true }) || (a.presentacion_ml || 0) - (b.presentacion_ml || 0)).slice(0, 30);
+  }, [txt, productos, alEscribir]);
+  const visible = abierto && (!alEscribir || !!txt.trim());
+  // Los ml van aparte solo si el nombre no los trae
+  const ml = (p) => (alEscribir && p.presentacion_ml && !/\d\s*(ml|l|lt)\b/i.test(p.producto) ? ` ${fmt.num(p.presentacion_ml)} ml` : '');
   const elegir = (p) => { setTxt(nombre(p)); setAbierto(false); onChange(p.sku); };
   const tecla = (e) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setAbierto(true); setPos((pos + 1) % Math.max(1, opciones.length)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setPos((pos - 1 + opciones.length) % Math.max(1, opciones.length)); }
     else if (e.key === 'Enter' && onCodigo && txt.trim() && onCodigo(txt.trim())) { e.preventDefault(); setAbierto(false); const p0 = productos.find((p) => p.sku === value); setTxt(p0 ? nombre(p0) : ''); }
-    else if (e.key === 'Enter' && abierto && opciones[pos]) { e.preventDefault(); elegir(opciones[pos]); }
+    else if (e.key === 'Enter' && visible && opciones[pos]) { e.preventDefault(); elegir(opciones[pos]); }
     else if (e.key === 'Escape') setAbierto(false);
   };
   return html`<span class="selprod">
-    <input ref=${caja} role="combobox" aria-expanded=${abierto} autocomplete="off" value=${txt} placeholder=${placeholder}
+    <input ref=${caja} role="combobox" aria-expanded=${visible} autocomplete="off" value=${txt} placeholder=${placeholder}
       onFocus=${() => setAbierto(true)}
       onBlur=${() => setTimeout(() => setAbierto(false), 150)}
       onKeyDown=${tecla}
@@ -189,9 +194,9 @@ export function SelProducto({ productos, value, onChange, placeholder = 'Buscar 
         const m = productos.find((p) => nombre(p) === t || p.sku === t.trim());
         onChange(m ? m.sku : null);
       }} />
-    ${abierto ? html`<ul class="selprod-lista" role="listbox">
+    ${visible ? html`<ul class="selprod-lista" role="listbox">
       ${opciones.length ? opciones.map((p, i) => html`<li role="option" key=${p.sku} class=${i === pos ? 'on' : ''}
-        onMouseDown=${(e) => { e.preventDefault(); elegir(p); }} onClick=${(e) => { e.preventDefault(); e.stopPropagation(); }}>${p.producto}<small>${p.sku}</small></li>`)
+        onMouseDown=${(e) => { e.preventDefault(); elegir(p); }} onClick=${(e) => { e.preventDefault(); e.stopPropagation(); }}>${p.producto}${ml(p)}<small>${p.sku}</small></li>`)
         : html`<li class="vacio">No encontré ese producto. Prueba con otra palabra del nombre.</li>`}
       ${onNuevo && txt.trim() && !productos.some((p) => nombre(p) === txt) ? html`<li role="option" class="selprod-nuevo"
         onMouseDown=${(e) => { e.preventDefault(); setAbierto(false); onNuevo(txt.trim()); }} onClick=${(e) => { e.preventDefault(); e.stopPropagation(); }}>Dar de alta como producto nuevo: <b>${txt.trim()}</b></li>` : null}
@@ -311,7 +316,10 @@ export function Filtro({ opciones, valor, onCambio }) {
 
 /** Pestañas de navegación (mismo aspecto en Decisiones, Análisis y Productos). items: [{ href, t, on }] */
 export function Pestanas({ items, etiqueta }) {
-  return html`<nav class="pestanas" aria-label=${etiqueta}>${items.map((x) => html`<a href=${x.href} class=${x.on ? 'on' : ''} aria-current=${x.on ? 'page' : null}>${x.t}</a>`)}</nav>`;
+  // En el celular no caben todas: la elegida siempre queda a la vista.
+  const ref = useRef(), on = items.findIndex((x) => x.on);
+  useEffect(() => { const n = ref.current, a = n && n.children[on]; if (a) n.scrollLeft = a.offsetLeft - n.offsetLeft - (n.clientWidth - a.offsetWidth) / 2; }, [on]);
+  return html`<nav class="pestanas" ref=${ref} aria-label=${etiqueta}>${items.map((x) => html`<a href=${x.href} class=${x.on ? 'on' : ''} aria-current=${x.on ? 'page' : null}>${x.t}</a>`)}</nav>`;
 }
 
 /** Acciones poco usadas, guardadas detrás de un botón "Más". */
@@ -367,7 +375,7 @@ export function CambioApp({ en }) {
     k === en ? html`<span class="on" aria-current="true"><${Icono} n=${i} t=${16} />${t}</span>` : html`<a href=${href}><${Icono} n=${i} t=${16} />${t}</a>`)}</nav>`;
 }
 
-/** Cuenta de la persona: contraseña y salir. Se cierra al elegir, al tocar fuera o con Escape. */
+/** Cuenta de la persona: contraseña y salir; en el celular también el modo oscuro, porque ahí no hay panel izquierdo. Se cierra al elegir, al tocar fuera o con Escape. */
 export function MenuCuenta({ correo, onClave, onSalir }) {
   const ref = useRef();
   useEffect(() => {
@@ -379,7 +387,7 @@ export function MenuCuenta({ correo, onClave, onSalir }) {
   }, []);
   return html`<details class="menu-mas cuenta" ref=${ref} onClick=${(e) => { if (e.target.closest('.menu-lista button')) e.currentTarget.removeAttribute('open'); }}>
     <summary title=${correo}><${Icono} n="persona" /><span class="cuenta-correo">${correo}</span><${Icono} n="abrir" t=${15} /></summary>
-    <div class="menu-lista"><small>${correo}</small><button type="button" onClick=${onClave}><${Icono} n="llave" t=${16} />Mi contraseña</button><button type="button" onClick=${onSalir}><${Icono} n="salir" t=${16} />Salir</button></div>
+    <div class="menu-lista"><small>${correo}</small><${TemaSwitch} />${onClave ? html`<button type="button" onClick=${onClave}><${Icono} n="llave" t=${16} />Mi contraseña</button>` : null}${onSalir ? html`<button type="button" onClick=${onSalir}><${Icono} n="salir" t=${16} />Salir</button>` : null}</div>
   </details>`;
 }
 

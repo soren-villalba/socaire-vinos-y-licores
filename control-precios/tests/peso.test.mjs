@@ -108,3 +108,12 @@ test('producto nuevo: validaciones', () => {
   assert.equal(validarProductoNuevo(ok, [{ sku: 'A1', producto: 'don julio 70', presentacion_ml: 700 }]).length, 1);
   assert.deepEqual(validarProductoNuevo(ok, [{ sku: 'A1', producto: 'Don Julio 70', presentacion_ml: 750 }]), []);
 });
+
+test('parecidos: avisa antes de duplicar un producto', async () => {
+  const { parecidos } = await import('../js/peso.js');
+  const cat = [{ sku: 'A', producto: 'TEQUILA DON JULIO 70 1000 ML', presentacion_ml: 1000 }, { sku: 'B', producto: 'Don Julio 70', presentacion_ml: 700 }, { sku: 'C', producto: 'DON JULIO BLANCO 750 ML', presentacion_ml: 750 }, { sku: 'D', producto: "HENDRICK'S 750 ML", presentacion_ml: 750 }];
+  assert.deepEqual(parecidos({ producto: 'Tequila Don Julio 70', ml: 700 }, cat).map((p) => p.sku), ['B', 'A']); // primero el de los mismos ml
+  assert.deepEqual(parecidos({ producto: 'Hendricks', ml: 750 }, cat).map((p) => p.sku), ['D']);
+  assert.deepEqual(parecidos({ producto: 'Tequila', ml: 750 }, cat), []); // solo la categoría no alcanza
+  assert.deepEqual(parecidos({ sku: 'D', producto: 'Hendricks', ml: 750 }, cat), []);
+});

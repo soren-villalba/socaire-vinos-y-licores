@@ -1,6 +1,6 @@
 // Aplicación: inicio de sesión, carga de datos, menú y navegación.
 import { html, render, useState, useEffect, useMemo, Toasts, toast, Logo, Icono, Confirmaciones, TemaSwitch, BotonPanel, CambioApp, MenuCuenta, Pestanas } from './ui.js';
-import { sb, rpc, cargar, miAcceso, enSucursal, GRUPOS } from './datos.js';
+import { sb, rpc, cargar, miAcceso, soySudo, enSucursal, GRUPOS } from './datos.js';
 import { calcularTodo, hoyISO } from './calc.js';
 import { Inicio, Tablero, ComprasDia, PreciosVenta } from './vistas/consulta.js';
 import { Captura } from './vistas/captura.js';
@@ -14,7 +14,8 @@ import { InvEscaneo, InvConteo, InvCodigos, InvMovimientos } from './vistas/inve
 import { InvExistencias, InvRecibir, InvSurtir } from './vistas/inventario-flujo.js';
 import { InvEtiquetas } from './vistas/inventario-etiquetas.js';
 import { InvTraspasos } from './vistas/traspasos.js';
-import { PesoBotellas, PesoPesar, PesoAlta } from './vistas/peso.js';
+import { PesoBotellas, PesoAlta } from './vistas/peso.js';
+import { PesoPesar } from './vistas/pesar.js';
 import { PesoCorte } from './vistas/peso-corte.js';
 import { PesoMermas } from './vistas/mermas.js';
 import { WansoftItems, Recetas } from './vistas/wansoft.js';
@@ -23,6 +24,7 @@ import { Sucursal } from './sucursal.js';
 import { Clientes } from './clientes.js';
 import { ConfigBarras } from './vistas/config-barra.js';
 import { AvisoAltas } from './avisos.js';
+import { Guia } from './vistas/guia.js';
 
 const apiUsr = apiUsuarios(sb);
 
@@ -42,6 +44,7 @@ const RUTAS = [
   { r: 'grafica', t: 'Gráfica', V: Grafica, padre: 'analisis' },
   { r: 'catalogo', t: 'Catálogo', V: Catalogo, padre: 'productos' },
   { r: 'lista', t: 'Lista de precios', V: ListaPrecios, padre: 'productos' },
+  { r: 'guia', t: 'Guía de productos', V: Guia, padre: 'productos', sudo: true },
   { r: 'inv-escanear', t: 'Escanear', V: InvEscaneo, padre: 'inventario' },
   { r: 'inv-existencias', t: 'Existencias', V: InvExistencias, padre: 'inventario' },
   { r: 'inv-recibir', t: 'Recibir', V: InvRecibir, padre: 'inventario' },
@@ -67,7 +70,7 @@ const RUTAS = [
 // Secciones con pestañas: una sola entrada en el menú.
 const SECCIONES = {
   analisis: { t: 'Análisis', i: 'barras', rutas: ['resultados', 'por-producto', 'grafica'] },
-  productos: { t: 'Productos', i: 'caja', rutas: ['catalogo', 'lista'] },
+  productos: { t: 'Productos', i: 'caja', rutas: ['catalogo', 'lista', 'guia'] },
   peso: { t: 'Control por peso', i: 'botella', rutas: ['peso-botellas', 'peso-pesar', 'peso-corte', 'peso-mermas', 'peso-alta', 'peso-items', 'peso-recetas'] },
   inventario: { t: 'Inventario', i: 'codigo', rutas: ['inv-existencias', 'inv-escanear', 'inv-recibir', 'inv-surtir', 'inv-traspasos', 'inv-conteo', 'inv-codigos', 'inv-etiquetas', 'inv-movimientos'] },
 };
@@ -122,6 +125,7 @@ function App() {
   const [sesion, setSesion] = useState(undefined);
   const [acceso, setAcceso] = useState(null);
   const [db, setDb] = useState(null);
+  const [sudo, setSudo] = useState(DEMO);
   const [error, setError] = useState('');
   const [ruta, setRuta] = useState(rutaActual());
   const [menu, setMenu] = useState(false);
@@ -151,12 +155,12 @@ function App() {
 
   useEffect(() => {
     if (DEMO) return;
-    if (!sesion) { setDb(null); setAcceso(null); setError(''); enSucursal(null); return; }
+    if (!sesion) { setDb(null); setAcceso(null); setSudo(false); setError(''); enSucursal(null); return; }
     (async () => {
       try {
         const a = await miAcceso();
         setAcceso(a);
-        if (a.dueno) setDb(await cargar());
+        if (a.dueno) { soySudo().then(setSudo, () => {}); setDb(await cargar()); }
       } catch (e) { setError(e.message); }
     })();
   }, [sesion && sesion.user.id]);
@@ -187,7 +191,7 @@ function App() {
   const R = RUTAS.find((x) => x.r === rBase) || RUTAS[0];
   const enMenu = R.padre || R.r;
   const seccion = SECCIONES[R.padre];
-  const props = { db, calc, cfg: db.config, recargar, ir, periodo, setPeriodo, sub, accion, hacer, limpiarAccion: () => setAccion(null) };
+  const props = { db, calc, cfg: db.config, sudo, recargar, ir, periodo, setPeriodo, sub, accion, hacer, limpiarAccion: () => setAccion(null) };
   return html`<div class="app">
     <button class="saltar" onClick=${() => document.getElementById('contenido').focus()}>Saltar al contenido</button>
     <aside class=${'lateral' + (menu ? ' abierto' : '')} aria-label="Menú"><${BotonPanel} />
@@ -200,7 +204,7 @@ function App() {
     </aside>
     ${menu ? html`<div class="velo" onClick=${() => setMenu(false)}></div>` : null}
     <main class="contenido" id="contenido" tabIndex="-1"><${Buscador} db=${db} calc=${calc} recargar=${recargar} hacer=${hacer} />
-      ${seccion ? html`<${Pestanas} etiqueta=${seccion.t} items=${seccion.rutas.map((r) => ({ href: '#/' + r, t: RUTAS.find((x) => x.r === r).t, on: r === R.r }))} />` : null}
+      ${seccion ? html`<${Pestanas} etiqueta=${seccion.t} items=${seccion.rutas.filter((r) => sudo || !RUTAS.find((x) => x.r === r).sudo).map((r) => ({ href: '#/' + r, t: RUTAS.find((x) => x.r === r).t, on: r === R.r }))} />` : null}
       <${R.V} ...${props} key=${R.r} /></main>
     <nav class="barra-movil" aria-label="Accesos rápidos">
       ${BARRA_MOVIL.map((r) => { const x = itemMenu(r); return html`<a href=${'#/' + x.href} class=${enMenu === r ? 'on' : ''}><${Icono} n=${x.i} t=${21} /><small>${x.t.split(' ')[0]}</small></a>`; })}

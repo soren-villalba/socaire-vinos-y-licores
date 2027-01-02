@@ -3,63 +3,16 @@
 // Operador: solo pesa. Administrador: da de alta botellas, compara contra Wansoft, configura items y recetas y maneja a su gente.
 // La base entrega los datos ya filtrados y sin costos (cp_suc_cargar); no tienen permiso de leer ninguna tabla. Al operador
 // ni siquiera le manda pesajes ni ventas: no poner aquí nada que revele cuánto debería haber.
-import { html, useState, useEffect, useRef, Toasts, toast, Logo, Icono, Confirmaciones, TemaSwitch, BotonPanel, CambioApp, MenuCuenta, Pestanas, Tabla, Cab, intentar } from './ui.js';
+import { html, useState, useEffect, Toasts, toast, Logo, Icono, Confirmaciones, TemaSwitch, BotonPanel, CambioApp, MenuCuenta, Pestanas, Cab } from './ui.js';
 import { sb, rpc, enSucursal } from './datos.js';
-import { capturasDe } from './ubicaciones.js';
-import { buscarCodigo, CampoEscaneo, pitido } from './vistas/inventario.js';
-import { PesoBotellas, PesoPesar, PesoAlta } from './vistas/peso.js';
+import { PesarOp, PesoPesar } from './vistas/pesar.js';
+import { PesoBotellas, PesoAlta } from './vistas/peso.js';
 import { PesoCorte } from './vistas/peso-corte.js';
 import { PesoMermas } from './vistas/mermas.js';
 import { WansoftItems, Recetas } from './vistas/wansoft.js';
 import { AvisoPago } from './cobros.js';
 import { ConfigBarra } from './vistas/config-barra.js';
 import { Usuarios, apiUsuarios, MiClave, cambiarClavePropia } from './usuarios.js';
-
-// ---------- Captura del operador ----------
-// Cada número se guarda al salir de la celda. Un administrador lo compara después.
-function useCapturas(db, ub, tipo) {
-  const [vals, setVals] = useState(() => new Map([...capturasDe(db, tipo)].map(([k, c]) => [k, Number(c.valor)]))), ref = useRef(vals);
-  const cola = useRef(Promise.resolve());
-  useEffect(() => { const m = new Map([...capturasDe(db, tipo)].map(([k, c]) => [k, Number(c.valor)])); ref.current = m; setVals(m); }, [db.capturas]);
-  const poner = (k, v) => { const m = new Map(ref.current); if (v === null) m.delete(k); else m.set(k, v); ref.current = m; setVals(m); };
-  const guardar = (k, v) => {
-    const antes = ref.current.has(k) ? ref.current.get(k) : null; if (v === antes) return;
-    poner(k, v);
-    cola.current = cola.current.then(async () => {
-      const r = await intentar(async () => { await rpc('cp_suc_capturar', { p_ubicacion: ub, p_tipo: tipo, p_clave: k, p_valor: v }); return true; });
-      if (r) { const i = db.capturas.findIndex((c) => c.tipo === tipo && c.clave === k); if (i >= 0) db.capturas.splice(i, 1); if (v !== null) db.capturas.push({ tipo, clave: k, valor: v }); } // para cuando vuelva a esta pantalla
-      if (!r && ref.current.get(k) === (v === null ? undefined : v)) poner(k, antes); // no se guardó: vuelve a lo que hay en la base
-    });
-  };
-  return [vals, guardar, ref];
-}
-function Celda({ valor, onGuardar, etiqueta, id }) {
-  const [t, setT] = useState(valor ?? '');
-  const visto = useRef(valor);
-  useEffect(() => { if (visto.current !== valor) { visto.current = valor; setT(valor ?? ''); } }, [valor]);
-  const salir = (e) => {
-    const x = e.target.value.replace(/[,\s]/g, ''), n = x === '' ? null : Number(x);
-    if (n !== null && !(n >= 0)) { setT(valor ?? ''); return toast('Escribe solo números.', 'error'); }
-    onGuardar(n);
-  };
-  const tecla = (e) => { if (e.key !== 'Enter') return; e.preventDefault(); const xs = [...document.querySelectorAll('.cap-celda input')], s = xs[xs.indexOf(e.target) + 1]; if (s) { s.focus(); s.select(); } else e.target.blur(); };
-  return html`<span class="cap-celda" id=${id}><input inputmode="decimal" aria-label=${etiqueta} value=${t} onInput=${(e) => setT(e.target.value)} onBlur=${salir} onKeyDown=${tecla} /></span>`;
-}
-function PesarOp({ db, ub }) {
-  const [vals, guardar] = useCapturas(db, ub, 'peso');
-  const leer = (codigo) => {
-    const x = buscarCodigo(db, codigo), b = x && db.botellas_peso.filter((y) => (x.unidad ? y.unidad_id === x.unidad.id : y.sku === x.p.sku));
-    if (!b || !b.length) { pitido(false); return toast('No hay una botella en barra con ese código.', 'error'); }
-    pitido(true); const d = b.find((y) => !vals.has(String(y.id))) || b[0];
-    if (b.length > 1) toast(`Hay ${b.length} botellas iguales: revisa que sea la #${d.id}.`);
-    setTimeout(() => { const el = document.querySelector(`#cap-${d.id} input`); if (el) { el.focus(); el.select(); } }, 50);
-  };
-  const listas = db.botellas_peso.filter((b) => vals.has(String(b.id))).length;
-  return html`<div><${Cab} titulo="Pesar" sub=${`${listas} de ${db.botellas_peso.length} botellas pesadas.`} ayuda="Se guarda solo. Pon cada botella abierta en la báscula, como está, y escribe lo que marca en gramos. Si te equivocas, corrige el número. Un administrador revisa los pesos después." />
-    ${db.botellas_peso.length ? html`<${CampoEscaneo} onCodigo=${leer} placeholder="Escanea la botella para ir a su peso" />` : null}
-    <${Tabla} filas=${db.botellas_peso} clave=${(b) => b.id} vacio="Todavía no hay botellas en barra. Un administrador las da de alta." cols=${[{ k: 'producto', t: 'Botella', principal: true, v: (b) => `${b.producto || b.sku} · #${b.id}` },
-      { k: 'peso', t: 'Peso en báscula (g)', sort: false, f: (_v, b) => html`<${Celda} id=${'cap-' + b.id} etiqueta=${`Peso de ${b.producto || b.sku} #${b.id}`} valor=${vals.get(String(b.id)) ?? null} onGuardar=${(n) => guardar(String(b.id), n)} />` }]} /></div>`;
-}
 
 const apiUsr = apiUsuarios(sb);
 const RUTAS = {
