@@ -311,7 +311,10 @@ export function Filtro({ opciones, valor, onCambio }) {
 
 /** Pestañas de navegación (mismo aspecto en Decisiones, Análisis y Productos). items: [{ href, t, on }] */
 export function Pestanas({ items, etiqueta }) {
-  return html`<nav class="pestanas" aria-label=${etiqueta}>${items.map((x) => html`<a href=${x.href} class=${x.on ? 'on' : ''} aria-current=${x.on ? 'page' : null}>${x.t}</a>`)}</nav>`;
+  // En el celular no caben todas: la elegida siempre queda a la vista.
+  const ref = useRef(), on = items.findIndex((x) => x.on);
+  useEffect(() => { const n = ref.current, a = n && n.children[on]; if (a) n.scrollLeft = a.offsetLeft - n.offsetLeft - (n.clientWidth - a.offsetWidth) / 2; }, [on]);
+  return html`<nav class="pestanas" ref=${ref} aria-label=${etiqueta}>${items.map((x) => html`<a href=${x.href} class=${x.on ? 'on' : ''} aria-current=${x.on ? 'page' : null}>${x.t}</a>`)}</nav>`;
 }
 
 /** Acciones poco usadas, guardadas detrás de un botón "Más". */
@@ -367,7 +370,7 @@ export function CambioApp({ en }) {
     k === en ? html`<span class="on" aria-current="true"><${Icono} n=${i} t=${16} />${t}</span>` : html`<a href=${href}><${Icono} n=${i} t=${16} />${t}</a>`)}</nav>`;
 }
 
-/** Cuenta de la persona: contraseña y salir. Se cierra al elegir, al tocar fuera o con Escape. */
+/** Cuenta de la persona: contraseña y salir; en el celular también el modo oscuro, porque ahí no hay panel izquierdo. Se cierra al elegir, al tocar fuera o con Escape. */
 export function MenuCuenta({ correo, onClave, onSalir }) {
   const ref = useRef();
   useEffect(() => {
@@ -379,7 +382,7 @@ export function MenuCuenta({ correo, onClave, onSalir }) {
   }, []);
   return html`<details class="menu-mas cuenta" ref=${ref} onClick=${(e) => { if (e.target.closest('.menu-lista button')) e.currentTarget.removeAttribute('open'); }}>
     <summary title=${correo}><${Icono} n="persona" /><span class="cuenta-correo">${correo}</span><${Icono} n="abrir" t=${15} /></summary>
-    <div class="menu-lista"><small>${correo}</small><button type="button" onClick=${onClave}><${Icono} n="llave" t=${16} />Mi contraseña</button><button type="button" onClick=${onSalir}><${Icono} n="salir" t=${16} />Salir</button></div>
+    <div class="menu-lista"><small>${correo}</small><${TemaSwitch} />${onClave ? html`<button type="button" onClick=${onClave}><${Icono} n="llave" t=${16} />Mi contraseña</button>` : null}${onSalir ? html`<button type="button" onClick=${onSalir}><${Icono} n="salir" t=${16} />Salir</button>` : null}</div>
   </details>`;
 }
 

@@ -1,8 +1,8 @@
 // La captura de la semana en una sola tabla, y el detalle por día de entradas y merma. El operador nunca ve ventas, precios ni cuánto
 // debería quedar: esas columnas son solo del administrador, y al operador la base tampoco se las entrega.
-import { html, useState, useEffect, useMemo, useRef, Cab, Filtro, NumInput, Campo, Tabla, intentar, toast, confirmar, fmt } from '../../../js/ui.js';
+import { html, useState, useEffect, useMemo, useRef, Cab, Icono, Filtro, NumInput, Campo, Tabla, intentar, toast, confirmar, fmt } from '../../../js/ui.js';
 import { SelSemana, OpInsumos, EstadoSemana, Estado, SwitchCalc, useCalc, cant, signoCant, pesos0, uni, coincide } from '../comun.js';
-import { hoyISO, masDias, fechaCorta, iniciales, sumarMovimientos, avisoConteo, evaluarSemana, round, leerCelda } from '../calc.js';
+import { hoyISO, masDias, fechaCorta, iniciales, sumarMovimientos, nombreSemana, avisoConteo, evaluarSemana, round, leerCelda } from '../calc.js';
 
 const bloqueo = (s, rol) => (s.estado === 'cerrada' ? 'Esta semana ya está cerrada: solo se puede consultar.'
   : rol !== 'admin' && s.entregado_en ? 'El conteo de esta semana ya se entregó. Si hay que corregir algo, pide a un administrador que te lo devuelva.' : null);
@@ -37,7 +37,7 @@ export function Movimientos({ db, api, rol, semana, elegir, recargar }) {
     if (!(await confirmar(`Se borra ${ins.get(x.insumo_id)?.nombre}, ${cant(x.cantidad, ins.get(x.insumo_id)?.unidad)} del ${fechaCorta(x.fecha)}. Queda anotado en la bitácora.`, { titulo: 'Borrar registro', ok: 'Borrar', peligro: true }))) return;
     await intentar(async () => { await api.borrarMovimiento(x.id); await recargar(); }, 'Borrado');
   };
-  return html`<${Cab} titulo="Entradas y merma por día" ayuda="Cada registro con su fecha y su nota. Lo que anotas aquí se suma en Captura.">
+  return html`<${Cab} titulo="Entradas y merma por día" sub=${lista.length > 1 ? null : `Semana del ${nombreSemana(s.lunes)}.`} ayuda="Cada registro con su fecha y su nota. Lo que anotas aquí se suma en Captura.">
       ${lista.length > 1 ? html`<${SelSemana} semanas=${lista} valor=${s.id} onCambio=${elegir} />` : html`<${EstadoSemana} s=${s} />`}<//>
     <${Filtro} valor=${tipo} onCambio=${setTipo} opciones=${[{ v: 'entrada', t: 'Entradas' }, { v: 'merma', t: 'Merma' }]} />
     ${cerrado ? html`<div class="aviso ambar">${cerrado}</div>` : html`<form class="tarjeta form-mov" key=${tipo + n} onSubmit=${guardar}>
@@ -130,12 +130,12 @@ export function Captura({ db, api, rol, semana, elegir, recargar, parchar }) {
       ${f ? html`<td class="calc pri" data-l="Vendido">${cant(f.venta === null ? null : f.venta / i.factor)}</td><td class=${'calc fuerte' + color} data-l="Dif.">${signoCant(f.dif)}</td><td class=${'calc' + color} data-l="% dif.">${f.pct === null ? '—' : fmt.pct(f.pct)}</td><td class=${'calc' + color} data-l="$">${pesos0($)}</td>` : null}</tr>`;
   };
   const gs = [...new Set(visibles.map(de))];
-  return html`<${Cab} titulo="Captura" ayuda="Elige una celda, escribe y sigue con la de abajo. Se guarda solo. Enter o las flechas pasan al siguiente insumo; Tab, a la siguiente columna. Entrada y Merma son el total de la semana: si llegó más, escribe el nuevo total o +8 para sumar 8. Para poner fecha o motivo usa Entradas y merma por día. El inicial es el conteo final de la semana anterior.">
+  return html`<${Cab} titulo="Captura" sub=${lista.length > 1 ? null : `Semana del ${nombreSemana(s.lunes)}.`} ayuda="Elige una celda, escribe y sigue con la de abajo. Se guarda solo. Enter o las flechas pasan al siguiente insumo; Tab, a la siguiente columna. Entrada y Merma son el total de la semana: si llegó más, escribe el nuevo total o +8 para sumar 8. Para poner fecha o motivo usa Entradas y merma por día. El inicial es el conteo final de la semana anterior.">
       ${lista.length > 1 ? html`<${SelSemana} semanas=${lista} valor=${s.id} onCambio=${elegir} />` : html`<${EstadoSemana} s=${s} />`}<//>
     ${cerrado ? html`<div class="aviso ambar">${cerrado}</div>` : null}
+    <label class="escaner"><span class="escaner-ico"><${Icono} n="buscar" t=${20} /></span><input type="search" aria-label="Buscar insumo" value=${q} onInput=${(e) => setQ(e.target.value)} placeholder="Buscar insumo" /></label>
     ${grupos.length > 1 ? html`<${Filtro} valor=${g} onCambio=${setGrupo} opciones=${[{ v: null, t: `Todos ${hechos}/${activos.length}` }, ...grupos.map((x) => { const y = activos.filter((i) => de(i) === x); return { v: x, t: `${x} ${y.filter(contado).length}/${y.length}` }; })]} />` : null}
-    <div class="sem-barra"><label class="campo buscar"><span class="oculto">Buscar insumo</span><input type="search" value=${q} onInput=${(e) => setQ(e.target.value)} placeholder="Buscar insumo" /></label>
-      ${admin ? html`<${SwitchCalc} v=${ver} onCambio=${setVer} />` : null}</div>
+    ${admin ? html`<div class="sem-barra der"><${SwitchCalc} v=${ver} onCambio=${setVer} /></div>` : null}
     ${visibles.length ? html`<div class="tabla-wrap rejilla-wrap"><table class=${'rejilla' + (calc ? ' con-calc' : '')}><thead><tr><th scope="col">Insumo</th>${cols.map(([, t]) => html`<th scope="col">${t}</th>`)}${calc ? ['Vendido', 'Dif.', '% dif.', '$'].map((t, k) => html`<th scope="col" class=${k ? '' : 'pri'}>${t}</th>`) : null}</tr></thead>
       ${gs.map((x) => html`<tbody key=${x}>${!g && gs.length > 1 ? html`<tr class="sep"><th colspan=${nCols} scope="rowgroup">${x}</th></tr>` : null}${visibles.filter((i) => de(i) === x).map(fila)}</tbody>`)}</table></div>` : html`<div class="vacio">Ningún insumo con ese nombre.</div>`}
     ${cerrado || s.entregado_en ? null : html`<div class="barra-pedido"><div><b>${hechos} de ${activos.length} contados</b><small>${hechos < activos.length ? 'Si de algo no queda nada, escribe 0 en Final.' : 'Listo para entregar.'}</small></div>
