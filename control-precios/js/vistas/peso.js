@@ -135,7 +135,7 @@ function PesoAlta_({ db, recargar, ir }) {
           <button class="enlace" onClick=${otroProducto}>Cancelar y buscar en el Catálogo</button>
         ` : html`
           <${Campo} t="Producto" ayuda=${`Escribe el nombre, o escanea la etiqueta Socaire o el código de fábrica y presiona Enter. Si no está en el Catálogo, elige Dar de alta como producto nuevo.`}>
-            <${SelProducto} productos=${db.productos} value=${sku} onChange=${(s) => { setSku(s); setUnidad(null); }} onCodigo=${escanear} onNuevo=${abrirNuevo} /><//>
+            <${SelProducto} productos=${db.productos} value=${sku} onChange=${(s) => { setSku(s); setUnidad(null); }} onCodigo=${escanear} onNuevo=${abrirNuevo} alEscribir /><//>
           ${!p ? html`<button class="enlace" onClick=${() => abrirNuevo('')}>El producto no está en el Catálogo</button>` : null}
           ${unidad ? html`<p class="nota">Botella con código único <span class="mono">${unidad.serie}</span>: el alta y los pesajes quedan también en su historial.</p>` : null}
         `}
