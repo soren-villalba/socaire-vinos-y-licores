@@ -28,6 +28,7 @@ const ORDEN = {
   cp_wansoft_recetas: 'clave',
   cp_capturas: 'clave',
   cp_clientes: 'nombre',
+  cp_guia_productos: 'sku',
 };
 
 // Lee una tabla completa, de 1000 en 1000.
@@ -73,7 +74,7 @@ function normalizar(tabla, filas) {
 
 export const GRUPOS = {
   config: ['cp_config'],
-  productos: ['cp_productos'],
+  productos: ['cp_productos', 'cp_guia_productos'],
   historial: ['cp_historial', 'cp_cargas'],
   compras: ['cp_compras'],
   ventas: ['cp_ventas'],
@@ -87,7 +88,7 @@ export const GRUPOS = {
   clientes: ['cp_clientes'],
 };
 // Tablas de funciones nuevas: si la base aún no tiene su migración, la app sigue funcionando (quedan en null).
-const OPCIONALES = new Set(['cp_capturas', 'cp_densidades', 'cp_botellas_peso', 'cp_pesajes', 'cp_wansoft_items', 'cp_wansoft_recetas', 'cp_clientes']);
+const OPCIONALES = new Set(['cp_capturas', 'cp_densidades', 'cp_botellas_peso', 'cp_pesajes', 'cp_wansoft_items', 'cp_wansoft_recetas', 'cp_clientes', 'cp_guia_productos']);
 async function leerOpcional(t) {
   try { return normalizar(t, await leerTabla(t)); } catch (e) {
     if (OPCIONALES.has(t)) { console.warn(`${t}: falta la migración (${e.message})`); return null; }
@@ -129,6 +130,9 @@ export async function miAcceso() {
   if (error) throw error;
   return { dueno: data === true, ubicaciones: [] };
 }
+
+/** ¿Es SUDO? Sin la migración de la guía, no hay nada que revisar. Solo decide qué se muestra: el permiso lo cuida la base. */
+export const soySudo = async () => { const { data, error } = await sb.rpc('cp_soy_sudo'); return !error && data === true; };
 
 // Un encargado de sucursal no tiene permiso sobre las tablas: lo que guardan las pantallas de peso pasa por funciones de la base.
 let sucursalId = null;

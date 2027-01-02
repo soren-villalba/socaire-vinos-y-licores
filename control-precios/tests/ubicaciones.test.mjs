@@ -136,3 +136,14 @@ test('clientes: cada quien con sus items, y sin la migración todo queda como an
   assert.deepEqual(porCliente(clientes, ubs).map((g) => [g.nombre, g.tiendas.length]), [['Alfa', 1], ['Beta', 2]]);
   assert.deepEqual(porCliente(undefined, ubicaciones).map((g) => [g.nombre, g.tiendas.length]), [['', 3]]);
 });
+test('guía de productos: cada cliente ve la guía, lo suyo y lo que pesa', async () => {
+  const { dbDeCliente } = await import('../js/ubicaciones.js');
+  const db = { ubicaciones: [{ id: 1, principal: true, cliente_id: 1 }, { id: 2, cliente_id: 2 }], productos: ['G', 'A', 'B', 'D'].map((sku) => ({ sku })), codigos: [{ sku: 'G', codigo: '1' }, { sku: 'D', codigo: '4' }],
+    guia_productos: [{ sku: 'G', estado: 'general' }, { sku: 'A', estado: 'pendiente', cliente_id: 1, codigo: '9' }, { sku: 'B', estado: 'privado', cliente_id: 2, codigo: '9' }, { sku: 'D', estado: 'pendiente', cliente_id: null }],
+    botellas_peso: [{ sku: 'D', ubicacion_id: null }] }; // sin ubicación = la principal, del cliente 1
+  const ve = (c) => { const d = dbDeCliente(db, c); return [d.productos.map((p) => p.sku).join(''), d.codigos.map((x) => x.sku + x.codigo).join(' ')]; };
+  assert.deepEqual(ve(1), ['GAD', 'A9 G1 D4']);
+  assert.deepEqual(ve(2), ['GB', 'B9 G1']);
+  assert.equal(dbDeCliente({ ...db, sucursal: 2 }, 2).productos.length, 4); // la base ya lo filtró
+  assert.equal(dbDeCliente({ ...db, guia_productos: null }, 2).productos.length, 4); // sin la migración
+});

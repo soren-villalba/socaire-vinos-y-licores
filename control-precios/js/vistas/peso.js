@@ -4,10 +4,10 @@ import { html, useState, useMemo, useRef, fmt, Tabla, Chips, Cab, Campo, Info, N
 import { insertar, actualizar, borrar, rpc } from '../datos.js';
 import { hoyISO } from '../calc.js';
 import { calcAlta, calcPesaje, baseDe, taraReferencia, densidadDe, resumenBotellas, SHOT_ML, TOLERANCIA,
-  skuNuevo, pareceCodigoBarras, validarProductoNuevo, PRESENTACIONES_ML } from '../peso.js';
+  skuNuevo, parecidos, pareceCodigoBarras, validarProductoNuevo, PRESENTACIONES_ML } from '../peso.js';
 import { buscarCodigo } from './inventario.js';
 import { CampoUbicacion, useUbicacion, ubParaGuardar, nombreUbicacion } from './ubicacion-ui.js';
-import { hayVariasUbicaciones, capturasDe, cfgDeBarra } from '../ubicaciones.js';
+import { hayVariasUbicaciones, capturasDe, cfgDeBarra, clienteDeUbicacion, dbDeCliente } from '../ubicaciones.js';
 
 const ES_ETIQUETA = /^(\d{16})$/;
 const g = (v) => (typeof v === 'number' && Number.isFinite(v) ? `${fmt.num(v, Number.isInteger(v) ? 0 : 1)} g` : '');
@@ -27,8 +27,10 @@ function SinBase({ titulo }) {
 // Producto en el Catálogo: se elige o se escanea. Producto que no está: se da de alta ahí mismo (nombre, categoría, ml y,
 // si se escaneó, su código de barras), sin tocar existencias. Después de guardar, el producto se queda elegido para pesar
 // la siguiente botella igual (captura en serie en el celular); "Otro producto" lo limpia.
-function PesoAlta_({ db, recargar, ir }) {
-  const [ub, setUb] = useUbicacion(db, 'peso'), cfg = cfgDeBarra(db, ub); // el shot y la tolerancia son de cada barra
+function PesoAlta_({ db: todo, recargar, ir }) {
+  const [ub, setUb] = useUbicacion(todo, 'peso');
+  const db = useMemo(() => dbDeCliente(todo, clienteDeUbicacion(todo, ub)), [todo, ub]); // solo lo que puede usar el cliente de esta barra
+  const cfg = cfgDeBarra(db, ub); // el shot y la tolerancia son de cada barra
   const [sku, setSku] = useState(null);
   const [unidad, setUnidad] = useState(null); // botella con código único Socaire (opcional)
   const [nuevo, setNuevo] = useState(null);   // { producto, categoria, ml, codigo, densidad } cuando no está en el Catálogo
@@ -48,6 +50,7 @@ function PesoAlta_({ db, recargar, ir }) {
   const densidad = nuevo ? densNuevo : densidadDe(p, db.densidades);
   const taraRef = sku && !nuevo ? taraReferencia(db.botellas_peso, sku) : null;
   const errNuevo = nuevo ? validarProductoNuevo({ ...nuevo, densidad: densNuevo }, db.productos) : [];
+  const iguales = useMemo(() => (nuevo ? parecidos({ producto: nuevo.producto, ml: nuevo.ml }, db.productos) : []), [nuevo, db.productos]);
   const r = p && (!nuevo || nuevo.ml > 0) ? calcAlta({ ml: p.presentacion_ml, densidad, pesoLlenoG: peso, shotMl, sellada, taraRef, tolerancia: tolCfg(cfg) }) : null;
   const listo = r && r.ok && !errNuevo.length;
   const porCategoria = (db.categorias || []).map((c) => c.nombre);
@@ -81,12 +84,12 @@ function PesoAlta_({ db, recargar, ir }) {
   // Producto mínimo en el Catálogo (+ su código de barras). Regresa el producto o null si falló.
   const crearProducto = async () => {
     if (db.sucursal) return (await intentar(() => rpc('cp_suc_producto', { p_ubicacion: db.sucursal, p: { producto: nuevo.producto, categoria: nuevo.categoria, presentacion_ml: nuevo.ml, codigo: nuevo.codigo } }))) || null;
-    const datos = { sku: skuNuevo(db.productos), producto: nuevo.producto.trim(), categoria: nuevo.categoria, presentacion_ml: nuevo.ml,
+    const datos = { sku: skuNuevo(todo.productos), producto: nuevo.producto.trim(), categoria: nuevo.categoria, presentacion_ml: nuevo.ml,
       notas: 'Alta desde Control por peso (' + hoyISO() + '). Completar precio y datos en Catálogo.' };
     const fila = await intentar(() => insertar('cp_productos', [datos]));
     if (!fila) return null;
     const cod = (nuevo.codigo || '').replace(/[\s-]/g, '');
-    if (cod && !(db.codigos || []).some((c) => c.codigo === cod)) {
+    if (cod && !(todo.codigos || []).some((c) => c.codigo === cod)) {
       await intentar(() => insertar('cp_codigos', [{ sku: datos.sku, codigo: cod, tipo: 'botella', unidades: 1 }]));
     }
     return fila[0] || datos;
@@ -124,6 +127,7 @@ function PesoAlta_({ db, recargar, ir }) {
           <p class="nota">Producto nuevo<${Info}>No está en el Catálogo. Se da de alta con lo mínimo${db.sucursal ? '' : '; el precio se completa después en Catálogo'}.<//></p>
           <${Campo} t="Nombre del producto" ayuda="Marca y variedad, por ejemplo Don Julio 70.">
             <input value=${nuevo.producto} autoFocus onInput=${(e) => setN('producto')(e.target.value)} /><//>
+          ${iguales.length ? html`<div class="aviso ambar">Ya hay productos parecidos. Si es uno de estos, elígelo:${iguales.map((x) => html`<div key=${x.sku}><button class="enlace" onClick=${() => { otroProducto(); setSku(x.sku); }}>${x.producto}${x.presentacion_ml ? ` · ${fmt.num(x.presentacion_ml)} ml` : ''}</button></div>`)}</div>` : null}
           <${Campo} t="Categoría"><select value=${nuevo.categoria} onChange=${(e) => setN('categoria')(e.target.value)}>
             ${porCategoria.map((c) => html`<option value=${c} selected=${c === nuevo.categoria}>${c}</option>`)}</select><//>
           ${!catDens(nuevo.categoria) ? html`<${Campo} t="Densidad (g/ml)" ayuda="Esta categoría no tiene densidad en Configuración de precios. Destilados ≈ 0.95, vinos ≈ 0.99, licores dulces ≈ 1.1.">
@@ -188,7 +192,9 @@ function PesoPesar_({ db, recargar, sub, ir }) {
 
   const escanear = (codigo) => {
     const x = buscarCodigo(db, codigo);
-    const lista = x ? abiertas.filter((bb) => (x.unidad ? bb.unidad_id === x.unidad.id : bb.sku === x.p.sku)) : [];
+    // Aquí salen todas las barras: también cuentan los códigos que aún no están en la guía.
+    const suyos = new Set((db.guia_productos || []).filter((g) => g.codigo && g.codigo === codigo.trim()).map((g) => g.sku));
+    const lista = abiertas.filter((bb) => (x && x.unidad ? bb.unidad_id === x.unidad.id : (x && bb.sku === x.p.sku) || suyos.has(bb.sku)));
     if (!lista.length) { toast('No hay una botella en barra con ese código.', 'error'); return; }
     setId(lista[0].id);
     if (lista.length > 1) toast(`Hay ${lista.length} botellas de ese producto en barra: revisa que sea la correcta.`);

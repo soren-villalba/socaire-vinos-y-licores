@@ -7,7 +7,7 @@ import { TOLERANCIA } from '../peso.js';
 import { unirItems, faltaEn, consumosDe, armarGrupos } from '../wansoft.js';
 import { buscarCodigo } from './inventario.js';
 import { CampoUbicacion, useUbicacion } from './ubicacion-ui.js';
-import { hayVariasUbicaciones, ubicacionPrincipal, ubDeBotella, capturasDe, clienteDeUbicacion, deCliente, cfgDeBarra } from '../ubicaciones.js';
+import { hayVariasUbicaciones, ubicacionPrincipal, ubDeBotella, capturasDe, clienteDeUbicacion, deCliente, cfgDeBarra, dbDeCliente } from '../ubicaciones.js';
 import { n1, shotCfg, periodo, useReporte, useSugeridor, SubirReporte, EditorItem, SinWansoft } from './wansoft.js';
 
 const diaSiguiente = (iso) => new Date(Date.parse(iso) + 864e5).toISOString().slice(0, 10);
@@ -42,7 +42,7 @@ function PesoCorte_({ db, recargar, ir }) {
   const consumos = useMemo(() => consumosDe(items.filter((x) => !faltaEn(x))), [items]);
   const grupos = useMemo(() => armarGrupos({ botellas: botellas.filter((b) => !guardadas.includes(b.id)), pesajes: db.pesajes, consumos, pesos, tolerancia }),
     [botellas, guardadas, db.pesajes, consumos, pesos, tolerancia]);
-  const sugerir = useSugeridor(db);
+  const sugerir = useSugeridor(db, cliente);
 
   const faltan = items.filter((x) => faltaEn(x));
   const cuentan = items.filter((x) => x.contar && !faltaEn(x));
@@ -64,7 +64,7 @@ function PesoCorte_({ db, recargar, ir }) {
   const cambiarUb = (id) => { if (clienteDeUbicacion(db, id) !== cliente) { setFolio(''); setGuardadas([]); } setUb(id); };
   const abrir = (r) => { setReporte(r); setFolio(folioDe(r)); setGuardadas([]); };
   const escanear = (codigo) => {
-    const x = buscarCodigo(db, codigo);
+    const x = buscarCodigo(dbDeCliente(db, cliente), codigo);
     const b = x ? botellas.filter((y) => !guardadas.includes(y.id)).filter((y) => (x.unidad ? y.unidad_id === x.unidad.id : y.sku === x.p.sku)) : [];
     if (!b.length) return toast('No hay una botella por pesar con ese código.', 'error');
     const destino = b.find((y) => !pesos[y.id]) || b[0];

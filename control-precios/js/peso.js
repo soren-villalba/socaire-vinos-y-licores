@@ -145,6 +145,20 @@ export function skuNuevo(productos, prefijo = PREFIJO_SKU_PESO) {
   return prefijo + String(max + 1).padStart(4, '0');
 }
 
+const GENERICAS = new Set('tequila mezcal ron vodka ginebra gin whisky whiskey brandy cognac licor vino cerveza de del la el los y con ml lt litro botella'.split(' '));
+const palabrasDe = (t) => new Set(String(t || '').normalize('NFD').replace(/[\u0300-\u036f'’´`]/g, '').toLowerCase().replace(/\b\d+\s*(ml|lt?)\b/g, ' ').split(/[^a-z0-9]+/).filter((w) => w && !GENERICAS.has(w)));
+/** Productos con nombre parecido ("Don Julio 70" y "Tequila Don Julio 70"): todas las palabras de uno están en el otro. Primero los de los mismos ml. */
+export function parecidos({ sku, producto, ml }, productos, max = 5) {
+  const a = palabrasDe(producto);
+  if (![...a].some((w) => w.length > 2)) return [];
+  const lejos = (p) => Math.abs((Number(p.presentacion_ml) || 0) - (Number(ml) || 0));
+  return (productos || []).filter((p) => {
+    if (p.sku === sku) return false;
+    const b = palabrasDe(p.producto), [x, y] = a.size <= b.size ? [a, b] : [b, a];
+    return x.size > 0 && [...x].every((w) => y.has(w));
+  }).sort((p, q) => lejos(p) - lejos(q)).slice(0, max);
+}
+
 /** ¿Parece un código de barras de fábrica (EAN/UPC) y no un nombre? */
 export const pareceCodigoBarras = (t) => /^\d{8,14}$/.test(String(t || '').replace(/[\s-]/g, ''));
 

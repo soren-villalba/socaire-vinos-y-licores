@@ -74,9 +74,15 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 ## Clientes (2026-12-31)
 - Un solo sistema, una base y un sitio para todos: cliente → tiendas → usuarios, como Wansoft (pedido de Soren). Migración `migraciones/2026-12-31_clientes.sql`; pantalla Clientes (`js/clientes.js`), la misma en Barra y en Cocina porque un cliente puede tener solo una de las dos (pedido de Soren); solo para Control de precios. Lo que se maneje por cliente debe estar en los dos sistemas. Al agregar una tienda se propone solo el sistema en el que se está.
 - `cp_clientes`; una tienda es una `cp_ubicaciones`, una `coc_cocinas` o las dos con el mismo nombre dentro del cliente. `cliente_id` es obligatorio en ambas; si falta al insertar, lo pone el disparador `cp_poner_cliente`.
-- El aislamiento lo dan los permisos por tienda (`cp_accesos`, `coc_accesos`). Tabla o función nueva que se comparta entre sucursales = llevar `cliente_id` y filtrar por él. Items y recetas de Wansoft de Barra son por cliente; el catálogo de botellas y sus códigos (sin precios) es común a propósito.
+- El aislamiento lo dan los permisos por tienda (`cp_accesos`, `coc_accesos`). Tabla o función nueva que se comparta entre sucursales = llevar `cliente_id` y filtrar por él. Items y recetas de Wansoft de Barra son por cliente; el catálogo de botellas y sus códigos (sin precios) es común a propósito, con revisión (ver Guía de productos).
 - Los nombres de tienda en Barra son únicos en todo el sistema (el respaldo las busca por nombre); en Cocina, por cliente.
 - `cp_cliente` en localStorage = cliente elegido en Items y Recetas. El reporte de Wansoft abierto es de un cliente y se cierra al cambiar a otro.
+
+## Guía de productos (2027-01-02, pedido de Soren)
+- El catálogo solo orienta: en Alta de botella la lista sale al escribir (`alEscribir` en `SelProducto`), con las presentaciones juntas. El peso inicial no se autollena: cada botella se pesa.
+- Un producto nuevo lo usa de inmediato el cliente que lo dio de alta; los demás no lo ven hasta que un SUDO lo agrega en Productos → Guía de productos (`js/vistas/guia.js`). Lo que da de alta Control de precios sin ser SUDO también espera revisión; lo de un SUDO entra directo.
+- Migración `migraciones/2027-01-02_guia_de_productos.sql`, tabla `cp_guia_productos` (sin llave a `cp_productos` para sobrevivir a la restauración del Excel). Qué ve cada cliente: `cp_productos_de` y `cp_codigos_de` en la base, `dbDeCliente` (`ubicaciones.js`) en la página; si cambia uno, cambiar el otro. Trae las versiones vigentes de `cp_suc_cargar`, `cp_suc_alta` y `cp_suc_producto`: si se repite una migración anterior, repetir esta.
+- La clave de un producto usado en botellas de barra o recetas no se puede cambiar.
 
 ## SUDO (2026-12-31, nombre y regla de Soren)
 - Migración `migraciones/2026-12-31_sudo.sql`, tabla `cp_sudo`. SUDO incluye Control de precios y administrador en todas las cocinas, también las nuevas. Nadie puede quitarle el acceso, bajarlo ni cambiar su contraseña.
@@ -99,7 +105,7 @@ Las migraciones SQL se aplican a la base real con el conector/SQL de Supabase; p
 - Por la API, Supabase rechaza `delete` sin `where`: dentro de funciones usar `where true`.
 
 ## Pendiente (por decisión del usuario: esperar)
-- Aplicar `migraciones/2026-12-31_altas_solo_control_de_precios.sql` (sin ella un administrador ya no ve el botón, pero la base aún se lo permite). Las anteriores ya están en la base real.
+- Aplicar `migraciones/2027-01-02_guia_de_productos.sql` (sin ella todo sigue como antes: lo nuevo les aparece a todos). Las anteriores ya están en la base real.
 - Confirmar que la función `usuarios` está instalada en Supabase (sin ella no se crean cuentas).
 - Limpiar datos de prueba (`pruebas/limpiar_datos_de_prueba.sql`, o importar el Excel v9 real en Datos y respaldo).
 - Publicar en Netlify (`control-precios/netlify.toml` ya listo; carpeta a publicar: `control-precios`).

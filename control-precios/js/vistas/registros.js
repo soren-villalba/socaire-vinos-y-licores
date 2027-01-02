@@ -357,6 +357,8 @@ function FormProducto({ p, db, onCerrar, recargar }) {
     if (ok) { await recargar(nuevo || datos.sku !== p.sku ? ['productos', 'historial', 'compras', 'ventas', 'lista'] : ['productos']); onCerrar(); }
   };
   const eliminar = async () => {
+    // La base no lo impide (al restaurar un Excel el catálogo se borra y vuelve), así que se revisa aquí.
+    if ((db.botellas_peso || []).some((b) => b.sku === p.sku) || (db.wansoft_recetas || []).some((r) => r.sku === p.sku)) return toast('No se puede borrar: hay botellas de barra o recetas que usan este producto.', 'error');
     if (!(await confirmar(`${p.producto} se borra del Catálogo. Solo se puede si no tiene historial, compras ni ventas.`, { titulo: 'Borrar producto', ok: 'Borrar', peligro: true }))) return;
     const ok = await intentar(() => borrar('cp_productos', { sku: p.sku }).then(() => true), 'Producto borrado');
     if (ok) { await recargar(['productos', 'lista']); onCerrar(); }

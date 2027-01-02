@@ -159,6 +159,18 @@ export const cfgDeBarra = (db, ubicacionId) => { const u = (db.ubicaciones || []
   return u && u.shot_ml ? { ...db.config, shot_ml: Number(u.shot_ml), peso_tolerancia: Number(u.peso_tolerancia) } : db.config; };
 /** Para los items y recetas, que son del cliente: los de su primera barra. */
 export const cfgDeCliente = (db, clienteId) => cfgDeBarra(db, ((db.ubicaciones || []).find((u) => u.cliente_id === clienteId && u.activa !== false) || {}).id);
+/** Lo que un cliente puede usar del Catálogo: la guía, lo que dio de alta y lo que ya pesa (igual que cp_productos_de). Trae también sus
+ *  códigos sin revisar. A la gente de sucursal la base ya se lo manda así, y sin la migración de la guía nada cambia. */
+export function dbDeCliente(db, clienteId) {
+  if (db.sucursal || !db.guia_productos) return db;
+  const fuera = new Map(db.guia_productos.filter((g) => g.estado !== 'general').map((g) => [g.sku, g]));
+  const barras = new Set((db.ubicaciones || []).filter((u) => u.cliente_id === clienteId).map((u) => u.id)), principal = (ubicacionPrincipal(db.ubicaciones) || {}).id;
+  const pesa = new Set((db.botellas_peso || []).filter((b) => barras.has(ubDeBotella(b, principal))).map((b) => b.sku));
+  const productos = db.productos.filter((p) => { const g = fuera.get(p.sku); return !g || g.cliente_id === clienteId || pesa.has(p.sku); });
+  const ve = new Set(productos.map((p) => p.sku));
+  const suyos = [...fuera.values()].filter((g) => g.codigo && g.cliente_id === clienteId).map((g) => ({ sku: g.sku, codigo: g.codigo, tipo: 'botella', unidades: 1 }));
+  return { ...db, productos, codigos: [...suyos, ...(db.codigos || []).filter((c) => ve.has(c.sku))] };
+}
 /** Agrupa tiendas ({ cliente_id }) por cliente, en el orden de `clientes`. Sin clientes regresa un solo grupo sin nombre. */
 export function porCliente(clientes, tiendas) {
   const g = (clientes || []).map((c) => ({ id: c.id, nombre: c.nombre, tiendas: tiendas.filter((t) => t.cliente_id === c.id) })).filter((x) => x.tiendas.length);

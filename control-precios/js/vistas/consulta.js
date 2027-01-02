@@ -1,4 +1,5 @@
 // Pantallas de consulta: Inicio, Tablero, Compras del día, Precios de venta.
+import { porRevisar } from './guia.js';
 import { html, useState, fmt, Badge, Tabla, Chips, Cab, Filtro, Info, signo, Icono } from '../ui.js';
 import { hoyISO } from '../calc.js';
 import { reportePdf } from '../reportes.js';
@@ -7,7 +8,7 @@ const tasa = (v) => fmt.pct(v, 1);
 
 // ---------- Inicio ----------
 // Arriba, el paso que abre el día (subir el PDF). Abajo, solo lo que está pendiente; lo que está en cero no se muestra.
-export function Inicio({ db, calc, ir, hacer }) {
+export function Inicio({ db, calc, ir, hacer, sudo }) {
   const cd = calc.comprasDia.resumen, pv = calc.preciosVenta.resumen;
   const ultCarga = db.cargas.length ? db.cargas[db.cargas.length - 1] : null;
   const hoy = hoyISO();
@@ -18,6 +19,7 @@ export function Inicio({ db, calc, ir, hacer }) {
     { v: cd.reponer, t: 'Para reponer', d: 'Bajo su stock mínimo', r: 'decisiones/reponer', c: 'azul' },
     { v: calc.alertas.porSurtir, t: 'Por recibir', d: 'Renglones de pedidos Por surtir', r: 'compras', c: 'ambar' },
     { v: pv.ajustados, t: 'Precios con ajuste leve', d: 'Apenas por encima de tu precio', r: 'decisiones/precios', c: 'gris' },
+    { v: sudo ? porRevisar(db) : 0, t: 'Productos nuevos por revisar', d: 'Los demás clientes no los ven hasta que los agregues a la guía', r: 'guia', c: 'gris' },
   ].filter((x) => x.v > 0);
   return html`<div>
     <${Cab} titulo="Hoy" sub=${`${fmt.fecha(hoy)} · Precios al ${calc.tablero.ultimaGlobal ? fmt.fecha(calc.tablero.ultimaGlobal) : '(sin datos)'}`} />
